@@ -27,7 +27,7 @@
 - [x] **리포지토리 구현**: `ChatRoomRepository`, `MessageRepository` 구현
 
 #### 3-2. 채팅방 관리 (Chat Room Management)
-- [ ] **매니저 서비스**: 메모리 상에서 활성 채팅방을 관리하는 `ChatRoomManager` 구현
+- [x] **매니저 서비스**: 메모리 상에서 활성 채팅방을 관리하는 `ChatRoomManager` 구현
 - [ ] **핸들러 업데이트**: `ChatHandler`에 방 생성, 입장, 퇴장 로직 추가
 
 #### 3-3. 프론트엔드 채팅 UI (Frontend Chat UI)

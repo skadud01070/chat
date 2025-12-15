@@ -1,0 +1,129 @@
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.WebSockets;
+using System.Threading;
+using System.Threading.Tasks;
+using ChatServer.Models;
+using ChatServer.Repositories;
+using Serilog;
+
+namespace ChatServer.Services
+{
+    // 메모리 상에서 활성 채팅방과 접속자들을 관리하는 서비스 클래스입니다.
+    public class ChatRoomManager
+    {
+        private readonly ChatRoomRepository _chatRoomRepository;
+        private readonly MessageRepository _messageRepository;
+
+        // 메모리 상에 로드된 채팅방 목록 (Key: RoomId, Value: ChatRoom)
+        // ConcurrentDictionary: 멀티스레드 환경에서 안전하게 데이터를 저장하는 딕셔너리
+        private readonly ConcurrentDictionary<int, ChatRoom> _activeRooms = new();
+
+        // 각 채팅방에 접속해 있는 WebSocket 연결 목록 (Key: RoomId, Value: List of WebSockets)
+        private readonly ConcurrentDictionary<int, List<WebSocket>> _roomConnections = new();
+
+        // WebSocket 연결이 어떤 사용자인지 매핑 (Key: WebSocket, Value: UserId)
+        private readonly ConcurrentDictionary<WebSocket, int> _socketUsers = new();
+
+        public ChatRoomManager(ChatRoomRepository chatRoomRepository, MessageRepository messageRepository)
+        {
+            _chatRoomRepository = chatRoomRepository;
+            _messageRepository = messageRepository;
+        }
+
+        // 초기화: DB에 있는 모든 방을 메모리에 로드합니다.
+        public async Task LoadRoomsAsync()
+        {
+            var rooms = await _chatRoomRepository.GetAllRoomsAsync();
+            foreach (var room in rooms)
+            {
+                _activeRooms.TryAdd(room.RoomId, room);
+                _roomConnections.TryAdd(room.RoomId, new List<WebSocket>());
+            }
+            Log.Information($"Loaded {_activeRooms.Count} chat rooms from database.");
+        }
+
+        // 새로운 방을 생성하고 메모리에 추가합니다.
+        public async Task<ChatRoom?> CreateRoomAsync(string name)
+        {
+            // 이미 존재하는지 확인
+            var existingRoom = await _chatRoomRepository.GetByNameAsync(name);
+            if (existingRoom != null)
+            {
+                return null;
+            }
+
+            var newRoom = new ChatRoom { Name = name };
+            var roomId = await _chatRoomRepository.CreateRoomAsync(newRoom);
+            newRoom.RoomId = roomId;
+
+            _activeRooms.TryAdd(roomId, newRoom);
+            _roomConnections.TryAdd(roomId, new List<WebSocket>());
+            
+            Log.Information($"Created new chat room: {name} (ID: {roomId})");
+            return newRoom;
+        }
+
+        // 모든 방 목록을 반환합니다.
+        public IEnumerable<ChatRoom> GetAllRooms()
+        {
+            return _activeRooms.Values;
+        }
+
+        // 사용자를 특정 방에 입장시킵니다.
+        public void JoinRoom(int roomId, WebSocket socket, int userId)
+        {
+            if (_roomConnections.TryGetValue(roomId, out var connections))
+            {
+                lock (connections) // 리스트 수정 시 동기화 필요
+                {
+                    if (!connections.Contains(socket))
+                    {
+                        connections.Add(socket);
+                    }
+                }
+                _socketUsers.TryAdd(socket, userId);
+                Log.Information($"User {userId} joined room {roomId}");
+            }
+        }
+
+        // 사용자가 연결을 끊거나 방을 나갈 때 처리합니다.
+        public void LeaveRoom(int roomId, WebSocket socket)
+        {
+            if (_roomConnections.TryGetValue(roomId, out var connections))
+            {
+                lock (connections)
+                {
+                    connections.Remove(socket);
+                }
+                _socketUsers.TryRemove(socket, out _);
+                Log.Information($"Socket removed from room {roomId}");
+            }
+        }
+
+        // 특정 방에 있는 모든 사용자에게 메시지를 브로드캐스트합니다.
+        public async Task BroadcastToRoomAsync(int roomId, string message)
+        {
+            if (_roomConnections.TryGetValue(roomId, out var connections))
+            {
+                List<WebSocket> targets;
+                lock (connections)
+                {
+                    targets = connections.ToList(); // 현재 접속자 목록 복사
+                }
+
+                var buffer = System.Text.Encoding.UTF8.GetBytes(message);
+                var segment = new ArraySegment<byte>(buffer);
+
+                foreach (var socket in targets)
+                {
+                    if (socket.State == WebSocketState.Open)
+                    {
+                        await socket.SendAsync(segment, WebSocketMessageType.Text, true, CancellationToken.None);
+                    }
+                }
+            }
+        }
+    }
+}

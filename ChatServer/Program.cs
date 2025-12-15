@@ -41,6 +41,8 @@ builder.Services.AddSingleton<MessageRepository>();
 // Services (비즈니스 로직 계층)
 // AuthService: ChatServer.Services 네임스페이스
 builder.Services.AddSingleton<AuthService>();
+// ChatRoomManager: ChatServer.Services 네임스페이스
+builder.Services.AddSingleton<ChatRoomManager>();
 
 // WebSocket 관련
 // ChatHandler: ChatServer.WebSocket 네임스페이스
@@ -53,6 +55,11 @@ var app = builder.Build();
 // GetRequiredService: Microsoft.Extensions.DependencyInjection 네임스페이스
 var dbInitializer = app.Services.GetRequiredService<DatabaseInitializer>();
 dbInitializer.Initialize();
+
+// ChatRoomManager 초기화 (DB에서 방 목록 로드)
+var chatRoomManager = app.Services.GetRequiredService<ChatRoomManager>();
+// Wait(): 비동기 메서드를 동기적으로 기다림 (서버 시작 시 필수 작업이므로)
+chatRoomManager.LoadRoomsAsync().Wait();
 
 // 6. WebSocket 옵션 설정 및 활성화
 // WebSocketOptions: Microsoft.AspNetCore.Builder 네임스페이스

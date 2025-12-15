@@ -1,54 +1,80 @@
-﻿using ChatServer.Utilities;
+﻿using System;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using ChatServer.Utilities;
 using ChatServer.WebSocket;
 using ChatServer.Database;
 using ChatServer.Repositories;
 using ChatServer.Services;
 using Serilog;
 
+// 1. 로깅 설정 초기화
+// AppLogger: ChatServer.Utilities 네임스페이스
 AppLogger.Configure();
 
+// 2. 빌더 생성
+// WebApplication: Microsoft.AspNetCore.Builder 네임스페이스
 var builder = WebApplication.CreateBuilder(args);
 
-// Add Serilog
+// Serilog를 호스트의 로거로 사용하도록 설정
+// UseSerilog: Serilog 네임스페이스 (확장 메서드)
 builder.Host.UseSerilog();
 
-// Database
+// 3. 의존성 주입(Dependency Injection) 컨테이너에 서비스 등록
+// AddSingleton: Microsoft.Extensions.DependencyInjection 네임스페이스
+
+// Database 관련
+// ConnectionFactory: ChatServer.Database 네임스페이스
 builder.Services.AddSingleton<ConnectionFactory>();
+// DatabaseInitializer: ChatServer.Database 네임스페이스
 builder.Services.AddSingleton<DatabaseInitializer>();
 
-// Repositories
+// Repositories (데이터 접근 계층)
+// UserRepository: ChatServer.Repositories 네임스페이스
 builder.Services.AddSingleton<UserRepository>();
 
-// Services
+// Services (비즈니스 로직 계층)
+// AuthService: ChatServer.Services 네임스페이스
 builder.Services.AddSingleton<AuthService>();
 
-// WebSocket
+// WebSocket 관련
+// ChatHandler: ChatServer.WebSocket 네임스페이스
 builder.Services.AddSingleton<ChatHandler>();
 
+// 4. 애플리케이션 빌드
 var app = builder.Build();
 
-// Initialize Database
+// 5. 초기화 작업 실행
+// GetRequiredService: Microsoft.Extensions.DependencyInjection 네임스페이스
 var dbInitializer = app.Services.GetRequiredService<DatabaseInitializer>();
 dbInitializer.Initialize();
 
-// Enable WebSockets
+// 6. WebSocket 옵션 설정 및 활성화
+// WebSocketOptions: Microsoft.AspNetCore.Builder 네임스페이스
+// TimeSpan: System 네임스페이스
 var webSocketOptions = new WebSocketOptions
 {
     KeepAliveInterval = TimeSpan.FromMinutes(2)
 };
+// UseWebSockets: Microsoft.AspNetCore.Builder 네임스페이스
 app.UseWebSockets(webSocketOptions);
 
-// Use WebSocket Middleware
+// 7. 미들웨어 파이프라인 구성
+// WebSocketMiddleware: ChatServer.WebSocket 네임스페이스
 app.UseMiddleware<WebSocketMiddleware>();
 
+// MapGet: Microsoft.AspNetCore.Builder 네임스페이스
 app.MapGet("/", () => "Chat Server is running!");
 
 try
 {
+    // 8. 서버 실행
+    // Log: Serilog 네임스페이스
     Log.Information("Starting Chat Server...");
     app.Run("http://localhost:5000");
 }
-catch (Exception ex)
+catch (Exception ex) // Exception: System 네임스페이스
 {
     Log.Fatal(ex, "Host terminated unexpectedly");
 }

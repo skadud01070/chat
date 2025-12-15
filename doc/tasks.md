@@ -22,9 +22,9 @@
 이 단계에서는 실제 채팅방을 만들고 메시지를 주고받는 기능을 구현합니다.
 
 #### 3-1. 데이터베이스 및 모델 (Database & Models)
-- [ ] **DB 스키마 추가**: `ChatRooms`, `Messages` 테이블 생성 SQL 작성
-- [ ] **모델 클래스 생성**: `ChatRoom`, `Message` 클래스 작성 (주석 포함)
-- [ ] **리포지토리 구현**: `ChatRoomRepository`, `MessageRepository` 구현
+- [x] **DB 스키마 추가**: `ChatRooms`, `Messages` 테이블 생성 SQL 작성
+- [x] **모델 클래스 생성**: `ChatRoom`, `Message` 클래스 작성 (주석 포함)
+- [x] **리포지토리 구현**: `ChatRoomRepository`, `MessageRepository` 구현
 
 #### 3-2. 채팅방 관리 (Chat Room Management)
 - [ ] **매니저 서비스**: 메모리 상에서 활성 채팅방을 관리하는 `ChatRoomManager` 구현

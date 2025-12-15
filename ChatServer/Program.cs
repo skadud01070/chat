@@ -33,6 +33,10 @@ builder.Services.AddSingleton<DatabaseInitializer>();
 // Repositories (데이터 접근 계층)
 // UserRepository: ChatServer.Repositories 네임스페이스
 builder.Services.AddSingleton<UserRepository>();
+// ChatRoomRepository: ChatServer.Repositories 네임스페이스
+builder.Services.AddSingleton<ChatRoomRepository>();
+// MessageRepository: ChatServer.Repositories 네임스페이스
+builder.Services.AddSingleton<MessageRepository>();
 
 // Services (비즈니스 로직 계층)
 // AuthService: ChatServer.Services 네임스페이스

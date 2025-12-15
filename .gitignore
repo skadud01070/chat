@@ -20,3 +20,15 @@ yarn-error.log*
 # OS
 .DS_Store
 Thumbs.db
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+logs/
+*.log
+
+# Agent
+.agent/

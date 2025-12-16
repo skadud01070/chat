@@ -8,7 +8,7 @@ using ChatServer.Database;
 using ChatServer.Repositories;
 using ChatServer.Services;
 using Serilog;
-
+using Microsoft.Extensions.Configuration; // AddJsonFile 확장 메서드용
 // 1. 로깅 설정 초기화
 // AppLogger: ChatServer.Utilities 네임스페이스
 AppLogger.Configure();
@@ -20,6 +20,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Serilog를 호스트의 로거로 사용하도록 설정
 // UseSerilog: Serilog 네임스페이스 (확장 메서드)
 builder.Host.UseSerilog();
+
+// 설정 파일(appsettings.json) 로드
+builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
 
 // 3. 의존성 주입(Dependency Injection) 컨테이너에 서비스 등록
 // AddSingleton: Microsoft.Extensions.DependencyInjection 네임스페이스

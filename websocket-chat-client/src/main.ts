@@ -123,6 +123,9 @@ client.onRecentMessages = (messages) => {
 function addMessageToUI(sender: string, text: string) {
     const messageElement = document.createElement('div');
     messageElement.textContent = `${sender}: ${text}`;
+    messageElement.style.color = 'black'; // 글자색을 검정색으로 지정
+    messageElement.style.padding = '5px';
+    messageElement.style.borderBottom = '1px solid #eee';
     messagesDiv.appendChild(messageElement);
     messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }

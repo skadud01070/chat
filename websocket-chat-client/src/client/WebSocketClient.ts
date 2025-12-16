@@ -1,7 +1,15 @@
 // 서버와의 WebSocket 통신을 관리하는 클라이언트 클래스입니다.
 export class WebSocketClient {
-    private socket: WebSocket | null = null; // 실제 WebSocket 객체
-    private url: string; // 접속할 서버 주소
+    // 현재 로그인한 사용자 정보
+    private userId: number = 0;
+    private username: string = "";
+
+    // UI 업데이트를 위한 콜백 함수들 (main.ts에서 할당)
+    public onLoginSuccess: ((username: string) => void) | null = null;
+    public onRoomCreated: ((room: any) => void) | null = null;
+    public onJoinSuccess: ((roomId: number) => void) | null = null;
+    public onNewMessage: ((message: any) => void) | null = null;
+    public onRecentMessages: ((messages: any[]) => void) | null = null;
 
     constructor(url: string) {
         this.url = url;
@@ -14,7 +22,6 @@ export class WebSocketClient {
         // 연결이 성공했을 때 실행되는 함수
         this.socket.onopen = () => {
             console.log('Connected to WebSocket server');
-            this.addMessage('System', 'Connected to server');
         };
 
         // 서버로부터 메시지를 받았을 때 실행되는 함수
@@ -27,38 +34,45 @@ export class WebSocketClient {
                 // 메시지 타입에 따라 다른 동작 수행
                 switch (data.type) {
                     case 'LOGIN_SUCCESS': // 로그인 성공 시
-                        this.addMessage('System', data.payload);
-                        // 로그인 창 숨기고 채팅 창 보여주기
-                        document.getElementById('auth-section')!.style.display = 'none';
-                        document.getElementById('chat-section')!.style.display = 'block';
+                        this.userId = data.payload.userId;
+                        this.username = data.payload.username;
+                        if (this.onLoginSuccess) this.onLoginSuccess(this.username);
                         break;
                     case 'REGISTER_SUCCESS': // 회원가입 성공 시
-                        this.addMessage('System', data.payload);
+                        alert('Registration successful! Please login.');
+                        break;
+                    case 'ROOM_CREATED': // 방 생성 성공 시
+                        if (this.onRoomCreated) this.onRoomCreated(data.payload);
+                        break;
+                    case 'JOIN_SUCCESS': // 방 입장 성공 시
+                        if (this.onJoinSuccess) this.onJoinSuccess(data.payload.roomId);
+                        break;
+                    case 'NEW_MESSAGE': // 실시간 새 메시지 수신 시
+                        if (this.onNewMessage) this.onNewMessage(data.payload);
+                        break;
+                    case 'RECENT_MESSAGES': // 최근 메시지 목록 수신 시
+                        if (this.onRecentMessages) this.onRecentMessages(data.payload);
                         break;
                     case 'ERROR': // 에러 발생 시
-                        this.addMessage('Error', data.payload);
+                        alert(`Error: ${data.payload}`);
                         break;
                     default: // 그 외 메시지
-                        this.addMessage('Server', JSON.stringify(data));
+                        console.log('Unknown message:', data);
                         break;
                 }
             } catch (e) {
-                // JSON 형식이 아닐 경우 있는 그대로 출력
                 console.log('Received raw:', event.data);
-                this.addMessage('Server', event.data);
             }
         };
 
         // 연결이 끊어졌을 때 실행되는 함수
         this.socket.onclose = () => {
             console.log('Disconnected from WebSocket server');
-            this.addMessage('System', 'Disconnected from server');
         };
 
         // 에러가 발생했을 때 실행되는 함수
         this.socket.onerror = (error) => {
             console.error('WebSocket error:', error);
-            this.addMessage('System', 'Error occurred');
         };
     }
 
@@ -72,11 +86,24 @@ export class WebSocketClient {
         this.sendJson('REGISTER', { username, password });
     }
 
+    // 방 생성 요청
+    public createRoom(name: string): void {
+        this.sendJson('CREATE_ROOM', { name });
+    }
+
+    // 방 입장 요청
+    public joinRoom(roomId: number): void {
+        this.sendJson('JOIN_ROOM', { roomId, userId: this.userId });
+    }
+
     // 채팅 메시지를 보내는 함수
-    public sendMessage(message: string): void {
-        // 채팅 메시지 전송 (현재는 CHAT 타입으로 전송)
-        this.sendJson('CHAT', { message });
-        this.addMessage('You', message);
+    public sendMessage(roomId: number, content: string): void {
+        this.sendJson('SEND_MESSAGE', {
+            roomId,
+            userId: this.userId,
+            username: this.username,
+            content
+        });
     }
 
     // JSON 형태로 메시지를 서버에 보내는 내부 함수
@@ -86,19 +113,7 @@ export class WebSocketClient {
             this.socket.send(message);
         } else {
             console.error('WebSocket is not open');
-            this.addMessage('System', 'Error: Connection not open');
-        }
-    }
-
-    // 화면에 메시지를 추가하는 내부 함수
-    private addMessage(sender: string, text: string): void {
-        const messagesDiv = document.getElementById('messages');
-        if (messagesDiv) {
-            const messageElement = document.createElement('div');
-            messageElement.textContent = `${sender}: ${text}`;
-            messagesDiv.appendChild(messageElement);
-            // 스크롤을 항상 맨 아래로 유지
-            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            alert('Connection lost. Please refresh.');
         }
     }
 }

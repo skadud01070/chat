@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,14 +18,14 @@ namespace ChatServer.Services
         private readonly MessageRepository _messageRepository;
 
         // 메모리 상에 로드된 채팅방 목록 (Key: RoomId, Value: ChatRoom)
-        // ConcurrentDictionary: 멀티스레드 환경에서 안전하게 데이터를 저장하는 딕셔너리
         private readonly ConcurrentDictionary<int, ChatRoom> _activeRooms = new();
 
         // 각 채팅방에 접속해 있는 WebSocket 연결 목록 (Key: RoomId, Value: List of WebSockets)
-        private readonly ConcurrentDictionary<int, List<WebSocket>> _roomConnections = new();
+        // System.Net.WebSockets.WebSocket으로 명시하여 네임스페이스 충돌 방지
+        private readonly ConcurrentDictionary<int, List<System.Net.WebSockets.WebSocket>> _roomConnections = new();
 
         // WebSocket 연결이 어떤 사용자인지 매핑 (Key: WebSocket, Value: UserId)
-        private readonly ConcurrentDictionary<WebSocket, int> _socketUsers = new();
+        private readonly ConcurrentDictionary<System.Net.WebSockets.WebSocket, int> _socketUsers = new();
 
         public ChatRoomManager(ChatRoomRepository chatRoomRepository, MessageRepository messageRepository)
         {
@@ -39,7 +40,7 @@ namespace ChatServer.Services
             foreach (var room in rooms)
             {
                 _activeRooms.TryAdd(room.RoomId, room);
-                _roomConnections.TryAdd(room.RoomId, new List<WebSocket>());
+                _roomConnections.TryAdd(room.RoomId, new List<System.Net.WebSockets.WebSocket>());
             }
             Log.Information($"Loaded {_activeRooms.Count} chat rooms from database.");
         }
@@ -47,7 +48,6 @@ namespace ChatServer.Services
         // 새로운 방을 생성하고 메모리에 추가합니다.
         public async Task<ChatRoom?> CreateRoomAsync(string name)
         {
-            // 이미 존재하는지 확인
             var existingRoom = await _chatRoomRepository.GetByNameAsync(name);
             if (existingRoom != null)
             {
@@ -59,7 +59,7 @@ namespace ChatServer.Services
             newRoom.RoomId = roomId;
 
             _activeRooms.TryAdd(roomId, newRoom);
-            _roomConnections.TryAdd(roomId, new List<WebSocket>());
+            _roomConnections.TryAdd(roomId, new List<System.Net.WebSockets.WebSocket>());
             
             Log.Information($"Created new chat room: {name} (ID: {roomId})");
             return newRoom;
@@ -72,7 +72,7 @@ namespace ChatServer.Services
         }
 
         // 사용자를 특정 방에 입장시킵니다.
-        public void JoinRoom(int roomId, WebSocket socket, int userId)
+        public void JoinRoom(int roomId, System.Net.WebSockets.WebSocket socket, int userId)
         {
             if (_roomConnections.TryGetValue(roomId, out var connections))
             {
@@ -89,7 +89,7 @@ namespace ChatServer.Services
         }
 
         // 사용자가 연결을 끊거나 방을 나갈 때 처리합니다.
-        public void LeaveRoom(int roomId, WebSocket socket)
+        public void LeaveRoom(int roomId, System.Net.WebSockets.WebSocket socket)
         {
             if (_roomConnections.TryGetValue(roomId, out var connections))
             {
@@ -97,7 +97,7 @@ namespace ChatServer.Services
                 {
                     connections.Remove(socket);
                 }
-                _socketUsers.TryRemove(socket, out _);
+                // 여기서는 _socketUsers에서 제거하지 않음 (RemoveClient에서 처리)
                 Log.Information($"Socket removed from room {roomId}");
             }
         }
@@ -107,7 +107,7 @@ namespace ChatServer.Services
         {
             if (_roomConnections.TryGetValue(roomId, out var connections))
             {
-                List<WebSocket> targets;
+                List<System.Net.WebSockets.WebSocket> targets;
                 lock (connections)
                 {
                     targets = connections.ToList(); // 현재 접속자 목록 복사
@@ -123,18 +123,19 @@ namespace ChatServer.Services
                         await socket.SendAsync(segment, WebSocketMessageType.Text, true, CancellationToken.None);
                     }
                 }
+            }
+        }
+
         // 사용자가 연결을 끊었을 때 모든 방에서 제거하는 함수
-        public void RemoveClient(WebSocket socket)
+        public void RemoveClient(System.Net.WebSockets.WebSocket socket)
         {
             // 1. 사용자 매핑 정보에서 제거
-            // TryRemove: ConcurrentDictionary 네임스페이스 (Key로 값을 제거하고 반환)
             if (_socketUsers.TryRemove(socket, out var userId))
             {
                 Log.Information($"User {userId} disconnected.");
             }
 
             // 2. 모든 방을 순회하며 해당 소켓이 있으면 제거
-            // Keys: ConcurrentDictionary의 모든 Key(RoomId) 목록
             foreach (var roomId in _roomConnections.Keys)
             {
                 LeaveRoom(roomId, socket);

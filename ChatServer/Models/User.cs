@@ -1,5 +1,3 @@
-using System;
-
 namespace ChatServer.Models
 {
     // 사용자 정보를 담는 데이터 모델(Model) 클래스입니다.

@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using ChatServer.Models;
 using ChatServer.Repositories;
 using BCrypt.Net;

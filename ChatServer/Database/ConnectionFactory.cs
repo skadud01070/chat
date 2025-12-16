@@ -1,6 +1,5 @@
 using System.Data;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Configuration;
 
 namespace ChatServer.Database
 {
@@ -13,8 +12,15 @@ namespace ChatServer.Database
         public ConnectionFactory(IConfiguration configuration)
         {
             // appsettings.json의 "ConnectionStrings:DefaultConnection" 값을 가져옴
+            // ?? 연산자: null이면 기본값 사용 (null-coalescing operator)
             _connectionString = configuration.GetConnectionString("DefaultConnection") 
-                                ?? "Data Source=chat.db"; // 값이 없으면 기본값 사용
+                                ?? "Data Source=chat.db";
+            
+            // 또는 더 명시적으로 예외 처리:
+            // if (string.IsNullOrEmpty(_connectionString))
+            // {
+            //     throw new InvalidOperationException("Database connection string is not configured.");
+            // }
         }
 
         // IDbConnection: System.Data 네임스페이스 (DB 연결 공통 인터페이스)

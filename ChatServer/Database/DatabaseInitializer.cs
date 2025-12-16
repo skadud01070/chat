@@ -1,5 +1,4 @@
-using System;
-using System.IO;
+using Serilog;
 using Dapper;
 
 namespace ChatServer.Database
@@ -19,10 +18,10 @@ namespace ChatServer.Database
             using var connection = _connectionFactory.CreateConnection();
             connection.Open();
 
-            // Path, AppDomain: System.IO 및 System 네임스페이스
+            // Path, AppDomain: System.IO 및 System 네임스페이스 (ImplicitUsings로 자동 포함)
             var scriptPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Database", "Scripts", "InitialSchema.sql");
             
-            // File, Directory: System.IO 네임스페이스
+            // File, Directory: System.IO 네임스페이스 (ImplicitUsings로 자동 포함)
             if (!File.Exists(scriptPath))
             {
                 scriptPath = Path.Combine(Directory.GetCurrentDirectory(), "Database", "Scripts", "InitialSchema.sql");

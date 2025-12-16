@@ -1,8 +1,4 @@
-﻿using System;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using ChatServer.Utilities;
+﻿using ChatServer.Utilities;
 using ChatServer.WebSocket;
 using ChatServer.Database;
 using ChatServer.Repositories;

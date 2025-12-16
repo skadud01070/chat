@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using ChatServer.Database;
 using ChatServer.Models;
 using Dapper;

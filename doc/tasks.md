@@ -28,7 +28,7 @@
 
 #### 3-2. 채팅방 관리 (Chat Room Management)
 - [x] **매니저 서비스**: 메모리 상에서 활성 채팅방을 관리하는 `ChatRoomManager` 구현
-- [ ] **핸들러 업데이트**: `ChatHandler`에 방 생성, 입장, 퇴장 로직 추가
+- [x] **핸들러 업데이트**: `ChatHandler`에 방 생성, 입장, 퇴장 로직 추가
 
 #### 3-3. 프론트엔드 채팅 UI (Frontend Chat UI)
 - [ ] **채팅방 목록 UI**: 생성된 방 목록 표시 및 입장 버튼 구현

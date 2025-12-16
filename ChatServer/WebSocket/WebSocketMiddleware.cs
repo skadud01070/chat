@@ -78,8 +78,12 @@ namespace ChatServer.WebSocket
             {
                 Log.Warning($"WebSocket error: {ex.Message}");
             }
-            
-            Log.Information("WebSocket Disconnected");
+            finally
+            {
+                // 연결이 종료되면 ChatHandler에게 알림 (방 퇴장 처리 등)
+                await _chatHandler.OnDisconnected(webSocket);
+                Log.Information("WebSocket Disconnected");
+            }
         }
     }
 }

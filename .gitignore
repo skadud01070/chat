@@ -30,5 +30,4 @@ Thumbs.db
 logs/
 *.log
 
-# Agent
-.agent/
+

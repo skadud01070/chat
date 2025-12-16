@@ -123,6 +123,21 @@ namespace ChatServer.Services
                         await socket.SendAsync(segment, WebSocketMessageType.Text, true, CancellationToken.None);
                     }
                 }
+        // 사용자가 연결을 끊었을 때 모든 방에서 제거하는 함수
+        public void RemoveClient(WebSocket socket)
+        {
+            // 1. 사용자 매핑 정보에서 제거
+            // TryRemove: ConcurrentDictionary 네임스페이스 (Key로 값을 제거하고 반환)
+            if (_socketUsers.TryRemove(socket, out var userId))
+            {
+                Log.Information($"User {userId} disconnected.");
+            }
+
+            // 2. 모든 방을 순회하며 해당 소켓이 있으면 제거
+            // Keys: ConcurrentDictionary의 모든 Key(RoomId) 목록
+            foreach (var roomId in _roomConnections.Keys)
+            {
+                LeaveRoom(roomId, socket);
             }
         }
     }

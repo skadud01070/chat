@@ -58,6 +58,9 @@ namespace ChatServer.WebSocket
                         case "CREATE_ROOM": // 방 생성 요청
                             await HandleCreateRoomAsync(webSocket, root);
                             break;
+                        case "GET_ROOMS": // 방 목록 요청
+                            await HandleGetRoomsAsync(webSocket, root);
+                            break;
                         case "JOIN_ROOM": // 방 입장 요청
                             await HandleJoinRoomAsync(webSocket, root);
                             break;
@@ -160,6 +163,13 @@ namespace ChatServer.WebSocket
                     await SendMessageAsync(webSocket, "ERROR", "Room name already exists");
                 }
             }
+        }
+
+        // 방 목록 요청 처리
+        private async Task HandleGetRoomsAsync(System.Net.WebSockets.WebSocket webSocket, JsonElement root)
+        {
+            var rooms = await _chatRoomManager.GetAllRoomsAsync();
+            await SendMessageAsync(webSocket, "ROOMS_LIST", rooms);
         }
 
         // 방 입장 요청 처리

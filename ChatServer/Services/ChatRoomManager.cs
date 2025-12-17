@@ -65,6 +65,12 @@ namespace ChatServer.Services
         {
             return _activeRooms.Values;
         }
+        
+        //불필요한 비동기화
+        public async Task<IEnumerable<ChatRoom>> GetAllRoomsAsync()
+        {
+            return await Task.FromResult(_activeRooms.Values);
+        }
 
         // 사용자를 특정 방에 입장시킵니다.
         public void JoinRoom(int roomId, System.Net.WebSockets.WebSocket socket, int userId)

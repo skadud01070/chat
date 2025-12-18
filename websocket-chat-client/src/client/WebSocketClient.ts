@@ -11,6 +11,7 @@ export class WebSocketClient {
     public onNewMessage: ((message: any) => void) | null = null;
     public onRecentMessages: ((messages: any[]) => void) | null = null;
     public onRoomsList: ((rooms: any[]) => void) | null = null;
+    public onUsersList: ((users: any[]) => void) | null = null;
 
     // 재연결 관련 변수
     private reconnectInterval: number = 3000; // 3초
@@ -67,7 +68,6 @@ export class WebSocketClient {
                         if (this.onRoomCreated) this.onRoomCreated(data.payload);
                         break;
                     case 'ROOMS_LIST': // 방 목록 수신 시
-                        console.log('Received ROOMS_LIST:', data.payload);
                         if (this.onRoomsList) this.onRoomsList(data.payload);
                         break;
                     case 'JOIN_SUCCESS': // 방 입장 성공 시
@@ -88,6 +88,9 @@ export class WebSocketClient {
                             this.currentRoomId = null;
                         }
                         alert(`Error: ${data.payload}`);
+                        break;
+                    case 'USERS_LIST': // 사용자 목록 수신 시
+                        if (this.onUsersList) this.onUsersList(data.payload);
                         break;
                     default: // 그 외 메시지
                         console.log('Unknown message:', data);
@@ -143,8 +146,12 @@ export class WebSocketClient {
 
     //방 목록 요청
     public getRooms(): void {
-        console.log('Sending GET_ROOMS request');
         this.sendJson('GET_ROOMS', {});
+    }
+
+    // 사용자 목록 요청
+    public getUsers(): void {
+        this.sendJson('GET_USERS', {});
     }
 
     // 채팅 메시지를 보내는 함수

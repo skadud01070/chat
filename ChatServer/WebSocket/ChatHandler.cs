@@ -15,16 +15,19 @@ namespace ChatServer.WebSocket
         private readonly AuthService _authService;
         private readonly ChatRoomManager _chatRoomManager;
         private readonly MessageRepository _messageRepository;
+        private readonly UserRepository _userRepository;
 
         // 생성자: 필요한 서비스와 리포지토리를 주입받습니다.
         public ChatHandler(
             AuthService authService, 
             ChatRoomManager chatRoomManager, 
-            MessageRepository messageRepository)
+            MessageRepository messageRepository,
+            UserRepository userRepository)
         {
             _authService = authService;
             _chatRoomManager = chatRoomManager;
             _messageRepository = messageRepository;
+            _userRepository = userRepository;
         }
 
         // WebSocket 연결이 끊어졌을 때 호출되는 함수
@@ -66,6 +69,9 @@ namespace ChatServer.WebSocket
                             break;
                         case "SEND_MESSAGE": // 메시지 전송 요청
                             await HandleSendMessageAsync(webSocket, root);
+                            break;
+                        case "GET_USERS": // 사용자 목록 요청
+                            await HandleGetUsersAsync(webSocket, root);
                             break;
                         default: // 알 수 없는 타입
                             await SendMessageAsync(webSocket, "ERROR", "Unknown message type");
@@ -170,6 +176,13 @@ namespace ChatServer.WebSocket
         {
             var rooms = await _chatRoomManager.GetAllRoomsAsync();
             await SendMessageAsync(webSocket, "ROOMS_LIST", rooms);
+        }
+
+        
+        private async Task HandleGetUsersAsync(System.Net.WebSockets.WebSocket webSocket, JsonElement root)
+        {
+            var users = await _userRepository.GetAllUsersAsync();
+            await SendMessageAsync(webSocket, "USERS_LIST", users);
         }
 
         // 방 입장 요청 처리

@@ -22,7 +22,8 @@ export class ChatUI {
     private roomNameInput!: HTMLInputElement;
     private joinRoomButton!: HTMLElement;
     private roomIdInput!: HTMLInputElement;
-    private createdRoomsList!: HTMLElement;
+    private createdRoomsList!: HTMLElement
+    private usersList!: HTMLElement;
 
     private sendButton!: HTMLElement;
     private messageInput!: HTMLInputElement;
@@ -56,6 +57,8 @@ export class ChatUI {
         this.joinRoomButton = document.getElementById('joinRoomButton')!;
         this.roomIdInput = document.getElementById('roomIdInput') as HTMLInputElement;
         this.createdRoomsList = document.getElementById('createdRoomsList')!;
+        this.createdUserList = document.getElementById('createdUserList')!;
+        this.usersList = document.getElementById('usersList')!;
 
         this.sendButton = document.getElementById('sendButton')!;
         this.messageInput = document.getElementById('messageInput') as HTMLInputElement;
@@ -118,9 +121,12 @@ export class ChatUI {
         };
 
         this.webSocketClient.onRoomsList = (rooms) => {
-            console.log('Received rooms list:', rooms);
             this.displayRoomsList(rooms);
         };
+
+        this.webSocketClient.onUsersList = (users) => {
+            this.displayUsersList(users);
+        }
     }
 
     // ========== 화면 전환 메서드 ==========
@@ -136,6 +142,7 @@ export class ChatUI {
 
         console.log('Requesting rooms list...');
         this.webSocketClient.getRooms();
+        this.webSocketClient.getUsers();
     }
 
     /**
@@ -164,6 +171,17 @@ export class ChatUI {
         rooms.forEach(room => {
             console.log('Adding room to list:', room);
             this.addRoomToList(room);
+        });
+    }
+
+    private displayUsersList(users: any[]): void {
+        this.usersList.innerHTML = '';
+
+        users.forEach((user) => {
+            const li = document.createElement('li');
+            li.textContent = `${user.Username} ID: ${user.UserId}`;
+            li.style.padding = '5px';
+            this.usersList.appendChild(li);
         });
     }
 

@@ -37,6 +37,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <h3>Your Created Rooms</h3>
         <ul id="createdRoomsList" style="list-style: none; padding: 0;"></ul>
       </div>
+      <div id="userList" style="margin-top: 20px;">
+        <h3>User List</h3>
+        <ul id="usersList" style="list-style: none; padding: 0;"></ul>
+      </div>
     </div>
 
     <!-- 채팅 섹션 -->

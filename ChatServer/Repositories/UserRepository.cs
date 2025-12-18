@@ -35,5 +35,13 @@ namespace ChatServer.Repositories
             // ExecuteScalarAsync: Dapper 네임스페이스 (확장 메서드)
             return await connection.ExecuteScalarAsync<int>(sql, user);
         }
+
+        public async Task<IEnumerable<User>> GetAllUsersAsync()
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            const string sql = "SELECT * FROM Users";
+
+            return await connection.QueryAsync<User>(sql);
+        }
     }
 }

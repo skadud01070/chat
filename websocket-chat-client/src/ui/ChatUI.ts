@@ -57,7 +57,6 @@ export class ChatUI {
         this.joinRoomButton = document.getElementById('joinRoomButton')!;
         this.roomIdInput = document.getElementById('roomIdInput') as HTMLInputElement;
         this.createdRoomsList = document.getElementById('createdRoomsList')!;
-        this.createdUserList = document.getElementById('createdUserList')!;
         this.usersList = document.getElementById('usersList')!;
 
         this.sendButton = document.getElementById('sendButton')!;

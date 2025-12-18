@@ -3,6 +3,8 @@ export class WebSocketClient {
     // 현재 로그인한 사용자 정보
     private userId: number = 0;
     private username: string = "";
+    private url: string;
+    private socket!: WebSocket;
 
     // UI 업데이트를 위한 콜백 함수들 (main.ts에서 할당)
     public onLoginSuccess: ((username: string) => void) | null = null;

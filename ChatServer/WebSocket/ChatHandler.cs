@@ -5,6 +5,7 @@ using ChatServer.Services;
 using ChatServer.Repositories;
 using ChatServer.Models;
 using Serilog;
+using System.Collections.Concurrent;
 
 namespace ChatServer.WebSocket
 {
@@ -16,6 +17,10 @@ namespace ChatServer.WebSocket
         private readonly ChatRoomManager _chatRoomManager;
         private readonly MessageRepository _messageRepository;
         private readonly UserRepository _userRepository;
+        // 접속 중인 사용자 관리 (사용자명 -> 소켓)
+        private static readonly ConcurrentDictionary<string, System.Net.WebSockets.WebSocket> _connectedUsers = new();
+        // 소켓에 대응하는 사용자명 관리 (소켓 -> 사용자명)
+        private static readonly ConcurrentDictionary<System.Net.WebSockets.WebSocket, string> _socketToUser = new();
 
         // 생성자: 필요한 서비스와 리포지토리를 주입받습니다.
         public ChatHandler(
@@ -33,6 +38,11 @@ namespace ChatServer.WebSocket
         // WebSocket 연결이 끊어졌을 때 호출되는 함수
         public async Task OnDisconnected(System.Net.WebSockets.WebSocket socket)
         {
+            if (_socketToUser.TryRemove(socket, out var username))
+            {
+                _connectedUsers.TryRemove(username, out _);
+                Log.Information($"User logged out: {username}");
+            }
             _chatRoomManager.RemoveClient(socket);
             await Task.CompletedTask;
         }
@@ -107,6 +117,17 @@ namespace ChatServer.WebSocket
                 var user = await _authService.LoginAsync(username, password);
                 if (user != null)
                 {
+                    if (_connectedUsers.ContainsKey(username))
+                    {
+                        // 이미 접속 중이라면 에러 메시지 전송
+                        await SendMessageAsync(webSocket, "ERROR", "Duplicate login detected. You are already logged in.");
+                        return; 
+                    }
+
+                    // 접속자 목록에 추가
+                    _connectedUsers.TryAdd(username, webSocket);
+                    _socketToUser.TryAdd(webSocket, username);
+
                     // 로그인 성공 시 사용자 정보(ID 포함)를 클라이언트에 전송
                     var responsePayload = new { message = $"Welcome {user.Username}!", userId = user.UserId, username = user.Username };
                     await SendMessageAsync(webSocket, "LOGIN_SUCCESS", responsePayload);

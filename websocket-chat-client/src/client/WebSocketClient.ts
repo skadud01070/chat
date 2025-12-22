@@ -135,6 +135,11 @@ export class WebSocketClient {
         this.sendJson('LOGIN', { username, password });
     }
 
+    public setAutoLogin(username: string, password: string): void {
+        this.username = username;
+        this.savedPassword = password;
+    }
+
     // 회원가입 요청을 보내는 함수
     public register(username: string, password: string): void {
         this.sendJson('REGISTER', { username, password });

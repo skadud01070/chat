@@ -25,6 +25,7 @@ export class ChatUI {
     private createdRoomsList!: HTMLElement
     private usersList!: HTMLElement;
     private loginUsersList!: HTMLElement;
+    private logoutButton!: HTMLElement;
 
     private sendButton!: HTMLElement;
     private messageInput!: HTMLInputElement;
@@ -36,6 +37,18 @@ export class ChatUI {
         this.initializeElements();
         this.setupEventListeners();
         this.setupWebSocketCallbacks();
+
+        // 자동 로그인 체크
+        this.checkAutoLogin();
+    }
+
+    private checkAutoLogin(): void {
+        const savedUser = sessionStorage.getItem('chat_username');
+        const savedPass = sessionStorage.getItem('chat_password');
+
+        if (savedUser && savedPass) {
+            this.webSocketClient.setAutoLogin(savedUser, savedPass);
+        }
     }
 
 
@@ -60,6 +73,7 @@ export class ChatUI {
         this.createdRoomsList = document.getElementById('createdRoomsList')!;
         this.usersList = document.getElementById('usersList')!;
         this.loginUsersList = document.getElementById('loginUsersList')!;
+        this.logoutButton = document.getElementById('logoutButton')!;
 
         this.sendButton = document.getElementById('sendButton')!;
         this.messageInput = document.getElementById('messageInput') as HTMLInputElement;
@@ -105,6 +119,8 @@ export class ChatUI {
 
         // 방 떠나기
         this.leaveButton.addEventListener('click', () => this.handleLeaveRoom());
+
+        this.logoutButton.addEventListener('click', () => this.handleLogout());
     }
 
     /**
@@ -275,8 +291,13 @@ export class ChatUI {
             alert('Username and password are required');
             return;
         }
+
+        // 세션 스토리지에 저장
+        sessionStorage.setItem('chat_username', username);
+        sessionStorage.setItem('chat_password', password);
         this.webSocketClient.login(username, password);
     }
+
 
     /**
      * 회원가입 처리
@@ -344,6 +365,13 @@ export class ChatUI {
 
         this.webSocketClient.getRooms();
         this.webSocketClient.getUsers();
+    }
+
+    private handleLogout(): void {
+        sessionStorage.removeItem('chat_username');
+        sessionStorage.removeItem('chat_password');
+
+        window.location.reload();
     }
 
 }

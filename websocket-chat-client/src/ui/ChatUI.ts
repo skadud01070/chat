@@ -24,6 +24,7 @@ export class ChatUI {
     private roomIdInput!: HTMLInputElement;
     private createdRoomsList!: HTMLElement
     private usersList!: HTMLElement;
+    private loginUsersList!: HTMLElement;
 
     private sendButton!: HTMLElement;
     private messageInput!: HTMLInputElement;
@@ -58,6 +59,7 @@ export class ChatUI {
         this.roomIdInput = document.getElementById('roomIdInput') as HTMLInputElement;
         this.createdRoomsList = document.getElementById('createdRoomsList')!;
         this.usersList = document.getElementById('usersList')!;
+        this.loginUsersList = document.getElementById('loginUsersList')!;
 
         this.sendButton = document.getElementById('sendButton')!;
         this.messageInput = document.getElementById('messageInput') as HTMLInputElement;
@@ -74,6 +76,20 @@ export class ChatUI {
         // 로그인/회원가입
         this.loginButton.addEventListener('click', () => this.handleLogin());
         this.registerButton.addEventListener('click', () => this.handleRegister());
+
+        // Username 입력창에서 Enter 누르면 Password로 포커스 이동
+        this.usernameInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                this.passwordInput.focus();  // Password 입력창으로 이동
+            }
+        });
+
+        // Password 입력창에서 Enter 누르면 로그인 실행
+        this.passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                this.handleLogin();
+            }
+        });
 
         // 방 생성/입장
         this.createRoomButton.addEventListener('click', () => this.handleCreateRoom());
@@ -144,18 +160,6 @@ export class ChatUI {
         this.webSocketClient.getUsers();
     }
 
-    /**
-     * 채팅방 화면 표시
-     * 책임: 방 입장 성공 후 채팅 화면으로 전환
-     */
-    private showChatSection(roomId: number): void {
-        this.currentRoomId = roomId;
-        document.getElementById('currentRoomId')!.textContent = roomId.toString();
-        this.lobbySection.style.display = 'none';
-        this.chatSection.style.display = 'block';
-        this.clearMessages();
-    }
-
     private displayRoomsList(rooms: any[]): void {
         console.log('displayRoomsList called with:', rooms);
         this.createdRoomsList.innerHTML = '';
@@ -184,6 +188,29 @@ export class ChatUI {
         });
     }
 
+    private displayLoginUsersList(users: any[]): void {
+        this.loginUsersList.innerHTML = '';
+
+        users.forEach((user) => {
+            const li = document.createElement('li');
+            li.textContent = `${user.Username} ID: ${user.UserId}`;
+            li.style.padding = '5px';
+            this.loginUsersList.appendChild(li);
+        });
+    }
+
+    /**
+     * 채팅방 화면 표시
+     * 책임: 방 입장 성공 후 채팅 화면으로 전환
+     */
+    private showChatSection(roomId: number): void {
+        this.currentRoomId = roomId;
+        document.getElementById('currentRoomId')!.textContent = roomId.toString();
+        this.lobbySection.style.display = 'none';
+        this.chatSection.style.display = 'block';
+        this.clearMessages();
+    }
+
     // ========== UI 업데이트 메서드 ==========
 
     /**
@@ -206,7 +233,20 @@ export class ChatUI {
      */
     private addRoomToList(room: any): void {
         const li = document.createElement('li');
-        li.textContent = `ID: ${room.RoomId}: ${room.Name}`;
+
+        const roomInfo = `${room.RoomId}: ${room.Name}`;
+
+        let participantInfo = '';
+        if (room.ParticipantCount > 0) {
+            if (room.Participants && room.Participants.length > 0) {
+                participantInfo = `(${room.Participants.join(', ')})`;
+            }
+            else {
+                participantInfo = `(${room.ParticipantCount} participants)`;
+            }
+        }
+
+        li.textContent = `${roomInfo} ${participantInfo}`;
         li.style.cursor = 'pointer';
         li.onclick = () => {
             this.webSocketClient.joinRoom(room.RoomId);
@@ -301,6 +341,9 @@ export class ChatUI {
         this.lobbySection.style.display = 'block';
         this.currentRoomId = null;
         this.clearMessages();
+
+        this.webSocketClient.getRooms();
+        this.webSocketClient.getUsers();
     }
 
 }

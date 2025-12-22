@@ -14,6 +14,7 @@ export class WebSocketClient {
     public onRecentMessages: ((messages: any[]) => void) | null = null;
     public onRoomsList: ((rooms: any[]) => void) | null = null;
     public onUsersList: ((users: any[]) => void) | null = null;
+    public onLoginUsersList: ((users: any[]) => void) | null = null;
 
     // 재연결 관련 변수
     private reconnectInterval: number = 3000; // 3초
@@ -72,6 +73,12 @@ export class WebSocketClient {
                     case 'ROOMS_LIST': // 방 목록 수신 시
                         if (this.onRoomsList) this.onRoomsList(data.payload);
                         break;
+                    case 'USERS_LIST': // 사용자 목록 수신 시
+                        if (this.onUsersList) this.onUsersList(data.payload);
+                        break;
+                    case 'LOGIN_USERS_LIST':
+                        if (this.onLoginUsersList) this.onLoginUsersList(data.payload);
+                        break;
                     case 'JOIN_SUCCESS': // 방 입장 성공 시
                         this.currentRoomId = data.payload.roomId; // 현재 방 ID 저장
                         if (this.onJoinSuccess) this.onJoinSuccess(data.payload.roomId);
@@ -90,9 +97,6 @@ export class WebSocketClient {
                             this.currentRoomId = null;
                         }
                         alert(`Error: ${data.payload}`);
-                        break;
-                    case 'USERS_LIST': // 사용자 목록 수신 시
-                        if (this.onUsersList) this.onUsersList(data.payload);
                         break;
                     default: // 그 외 메시지
                         console.log('Unknown message:', data);
@@ -156,6 +160,10 @@ export class WebSocketClient {
         this.sendJson('GET_USERS', {});
     }
 
+    public getLoginUsers(): void {
+        this.sendJson('GET_LOGIN_USERS', {});
+    }
+
     // 채팅 메시지를 보내는 함수
     public sendMessage(roomId: number, content: string): void {
         this.sendJson('SEND_MESSAGE', {
@@ -165,6 +173,7 @@ export class WebSocketClient {
             content
         });
     }
+
 
     // JSON 형태로 메시지를 서버에 보내는 내부 함수
     private sendJson(type: string, payload: any): void {

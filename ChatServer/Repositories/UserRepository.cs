@@ -24,6 +24,15 @@ namespace ChatServer.Repositories
             return await connection.QuerySingleOrDefaultAsync<User>(sql, new { Username = username });
         }
 
+        public async Task<User?> GetByUserIdAsync(int userId)
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            const string sql = "SELECT * FROM Users WHERE UserId = @UserId";
+            
+            // ExecuteScalarAsync: Dapper 네임스페이스 (확장 메서드)
+            return await connection.QuerySingleOrDefaultAsync<User>(sql, new { UserId = userId });
+        }
+
         public async Task<int> CreateUserAsync(User user)
         {
             using var connection = _connectionFactory.CreateConnection();

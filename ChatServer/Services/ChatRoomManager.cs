@@ -11,6 +11,7 @@ namespace ChatServer.Services
     {
         private readonly ChatRoomRepository _chatRoomRepository;
         private readonly MessageRepository _messageRepository;
+        private readonly UserRepository _userRepository;
 
         // 메모리 상에 로드된 채팅방 목록 (Key: RoomId, Value: ChatRoom)
         private readonly ConcurrentDictionary<int, ChatRoom> _activeRooms = new();
@@ -22,10 +23,11 @@ namespace ChatServer.Services
         // WebSocket 연결이 어떤 사용자인지 매핑 (Key: WebSocket, Value: UserId)
         private readonly ConcurrentDictionary<System.Net.WebSockets.WebSocket, int> _socketUsers = new();
 
-        public ChatRoomManager(ChatRoomRepository chatRoomRepository, MessageRepository messageRepository)
+        public ChatRoomManager(ChatRoomRepository chatRoomRepository, MessageRepository messageRepository, UserRepository UserRepository)
         {
             _chatRoomRepository = chatRoomRepository;
             _messageRepository = messageRepository;
+            _userRepository = UserRepository;
         }
 
         // 초기화: DB에 있는 모든 방을 메모리에 로드합니다.
@@ -66,10 +68,48 @@ namespace ChatServer.Services
             return _activeRooms.Values;
         }
         
-        //불필요한 비동기화
-        public async Task<IEnumerable<ChatRoom>> GetAllRoomsAsync()
+        
+        public async Task<IEnumerable<object>> GetAllRoomsAsync()
         {
-            return await Task.FromResult(_activeRooms.Values);
+            var roomsWithParticipants = new List<object>();
+
+            foreach (var room in _activeRooms.Values)
+            {
+                var participantsUserIds = GetParticipantsUserIds(room.RoomId);
+                var participantsUserNames = new List<string>();
+                foreach (var userId in participantsUserIds)
+                {
+                    var user = await _userRepository.GetByUserIdAsync(userId);
+                    if (user != null)
+                    {
+                        participantsUserNames.Add(user.Username);
+                    }
+                }
+                roomsWithParticipants.Add(new
+                {
+                    room.RoomId,
+                    room.Name,
+                    room.CreatedAt,
+                    ParticipantCount = participantsUserIds.Count,
+                    Participants = participantsUserNames
+                });
+            }
+            return roomsWithParticipants;
+        }
+
+        private List<int> GetParticipantsUserIds(int roomId)
+        {
+            if (_roomConnections.TryGetValue(roomId, out var connections))
+            {
+                lock (connections)
+                {
+                    return connections
+                        .Where(socket => _socketUsers.TryGetValue(socket, out var userId))
+                        .Select(socket => _socketUsers[socket])
+                        .ToList();
+                }
+            }
+            return new List<int>();
         }
 
         // 사용자를 특정 방에 입장시킵니다.

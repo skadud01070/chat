@@ -1,4 +1,5 @@
 import { WebSocketClient } from '../client/WebSocketClient';
+import { Router } from './Router';
 
 /**
  * ChatUI 클래스
@@ -6,6 +7,7 @@ import { WebSocketClient } from '../client/WebSocketClient';
  */
 export class ChatUI {
     private webSocketClient: WebSocketClient;
+    private router!: Router;
     private currentRoomId: number | null = null;
 
     //dom 요소
@@ -38,8 +40,35 @@ export class ChatUI {
         this.setupEventListeners();
         this.setupWebSocketCallbacks();
 
+        this.router = new Router(
+            () => this.showLogin(),
+            () => this.showLobby()
+        );
+        this.router.init();
+
         // 자동 로그인 체크
         this.checkAutoLogin();
+    }
+
+    // Router에서 호출할 화면 전환 메서드
+    private showLogin(): void {
+        this.authSection.style.display = 'block';
+        this.lobbySection.style.display = 'none';
+        this.chatSection.style.display = 'none';
+    }
+
+    private showLobby(): void {
+        this.authSection.style.display = 'none';
+        this.lobbySection.style.display = 'block';
+        this.chatSection.style.display = 'none';
+
+        // 로비 데이터 로딩
+        const username = sessionStorage.getItem('chat_username');
+        if (username) {
+            document.getElementById('currentUser')!.textContent = username;
+            this.webSocketClient.getRooms();
+            this.webSocketClient.getUsers();
+        }
     }
 
     private checkAutoLogin(): void {
@@ -128,8 +157,9 @@ export class ChatUI {
      * 책임: WebSocketClient의 이벤트를 UI 업데이트 메서드에 연결
      */
     private setupWebSocketCallbacks(): void {
-        this.webSocketClient.onLoginSuccess = (username) => {
-            this.showLobbySection(username);
+        this.webSocketClient.onLoginSuccess = (_username) => {
+            // this.showLobbySection(username);
+            this.router.navigate('/lobby');
         };
 
         this.webSocketClient.onRoomCreated = (room) => {

@@ -1,17 +1,17 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using ChatServer.Models;
-using ChatServer.Repositories;
+using ChatServer.Models.DTOs;
+using ChatServer.Repositories.Interfaces;
 using Serilog;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ChatServer.Services
 {
     // 메모리 상에서 활성 채팅방과 접속자들을 관리하는 서비스 클래스입니다.
     public class ChatRoomManager
     {
-        private readonly ChatRoomRepository _chatRoomRepository;
-        private readonly MessageRepository _messageRepository;
-        private readonly UserRepository _userRepository;
+        private readonly IServiceScopeFactory _scopeFactory;
 
         // 메모리 상에 로드된 채팅방 목록 (Key: RoomId, Value: ChatRoom)
         private readonly ConcurrentDictionary<int, ChatRoom> _activeRooms = new();
@@ -23,43 +23,57 @@ namespace ChatServer.Services
         // WebSocket 연결이 어떤 사용자인지 매핑 (Key: WebSocket, Value: UserId)
         private readonly ConcurrentDictionary<System.Net.WebSockets.WebSocket, int> _socketUsers = new();
 
-        public ChatRoomManager(ChatRoomRepository chatRoomRepository, MessageRepository messageRepository, UserRepository UserRepository)
+        public ChatRoomManager(IServiceScopeFactory scopeFactory)
         {
-            _chatRoomRepository = chatRoomRepository;
-            _messageRepository = messageRepository;
-            _userRepository = UserRepository;
+            _scopeFactory = scopeFactory;
         }
 
         // 초기화: DB에 있는 모든 방을 메모리에 로드합니다.
         public async Task LoadRoomsAsync()
         {
-            var rooms = await _chatRoomRepository.GetAllRoomsAsync();
-            foreach (var room in rooms)
+            using (var scope = _scopeFactory.CreateScope())
             {
-                _activeRooms.TryAdd(room.RoomId, room);
-                _roomConnections.TryAdd(room.RoomId, new List<System.Net.WebSockets.WebSocket>());
+                var chatRoomRepository = scope.ServiceProvider.GetRequiredService<IChatRoomRepository>();
+                var rooms = await chatRoomRepository.GetAllRoomsAsync();
+                foreach (var room in rooms)
+                {
+                    _activeRooms.TryAdd(room.RoomId, room);
+                    _roomConnections.TryAdd(room.RoomId, new List<System.Net.WebSockets.WebSocket>());
+                }
+                Log.Information($"Loaded {_activeRooms.Count} chat rooms from database.");
             }
-            Log.Information($"Loaded {_activeRooms.Count} chat rooms from database.");
         }
 
         // 새로운 방을 생성하고 메모리에 추가합니다.
-        public async Task<ChatRoom?> CreateRoomAsync(string name)
+        public async Task<RoomDto?> CreateRoomAsync(string name)
         {
-            var existingRoom = await _chatRoomRepository.GetByNameAsync(name);
-            if (existingRoom != null)
+            using (var scope = _scopeFactory.CreateScope())
             {
-                return null;
+                var chatRoomRepository = scope.ServiceProvider.GetRequiredService<IChatRoomRepository>();
+                
+                var existingRoom = await chatRoomRepository.GetByNameAsync(name);
+                if (existingRoom != null)
+                {
+                    return null;
+                }
+
+                var newRoom = new ChatRoom { Name = name };
+                var roomId = await chatRoomRepository.CreateRoomAsync(newRoom);
+                newRoom.RoomId = roomId;
+
+                _activeRooms.TryAdd(roomId, newRoom);
+                _roomConnections.TryAdd(roomId, new List<System.Net.WebSockets.WebSocket>());
+                
+                Log.Information($"Created new chat room: {name} (ID: {roomId})");
+                
+                return new RoomDto 
+                { 
+                    RoomId = newRoom.RoomId, 
+                    Name = newRoom.Name, 
+                    ParticipantCount = 0,
+                    Participants = new List<string>()
+                };
             }
-
-            var newRoom = new ChatRoom { Name = name };
-            var roomId = await _chatRoomRepository.CreateRoomAsync(newRoom);
-            newRoom.RoomId = roomId;
-
-            _activeRooms.TryAdd(roomId, newRoom);
-            _roomConnections.TryAdd(roomId, new List<System.Net.WebSockets.WebSocket>());
-            
-            Log.Information($"Created new chat room: {name} (ID: {roomId})");
-            return newRoom;
         }
 
         // 모든 방 목록을 반환합니다.
@@ -69,32 +83,36 @@ namespace ChatServer.Services
         }
         
         
-        public async Task<IEnumerable<object>> GetAllRoomsAsync()
+        public async Task<IEnumerable<RoomDto>> GetAllRoomsAsync()
         {
-            var roomsWithParticipants = new List<object>();
-
-            foreach (var room in _activeRooms.Values)
+            using (var scope = _scopeFactory.CreateScope())
             {
-                var participantsUserIds = GetParticipantsUserIds(room.RoomId);
-                var participantsUserNames = new List<string>();
-                foreach (var userId in participantsUserIds)
+                var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+                
+                var roomsWithParticipants = new List<RoomDto>();
+
+                foreach (var room in _activeRooms.Values)
                 {
-                    var user = await _userRepository.GetByUserIdAsync(userId);
-                    if (user != null)
+                    var participantsUserIds = GetParticipantsUserIds(room.RoomId);
+                    var participantsUserNames = new List<string>();
+                    foreach (var userId in participantsUserIds)
                     {
-                        participantsUserNames.Add(user.Username);
+                        var user = await userRepository.GetByUserIdAsync(userId);
+                        if (user != null)
+                        {
+                            participantsUserNames.Add(user.Username);
+                        }
                     }
+                    roomsWithParticipants.Add(new RoomDto
+                    {
+                        RoomId = room.RoomId,
+                        Name = room.Name,
+                        ParticipantCount = participantsUserIds.Count,
+                        Participants = participantsUserNames
+                    });
                 }
-                roomsWithParticipants.Add(new
-                {
-                    room.RoomId,
-                    room.Name,
-                    room.CreatedAt,
-                    ParticipantCount = participantsUserIds.Count,
-                    Participants = participantsUserNames
-                });
+                return roomsWithParticipants;
             }
-            return roomsWithParticipants;
         }
 
         private List<int> GetParticipantsUserIds(int roomId)

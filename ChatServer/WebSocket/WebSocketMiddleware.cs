@@ -10,12 +10,10 @@ namespace ChatServer.WebSocket
     {
         // RequestDelegate, HttpContext: Microsoft.AspNetCore.Http 네임스페이스
         private readonly RequestDelegate _next; 
-        private readonly ChatHandler _chatHandler; 
 
-        public WebSocketMiddleware(RequestDelegate next, ChatHandler chatHandler)
+        public WebSocketMiddleware(RequestDelegate next)
         {
             _next = next;
-            _chatHandler = chatHandler;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -28,7 +26,8 @@ namespace ChatServer.WebSocket
                     using var webSocket = await context.WebSockets.AcceptWebSocketAsync();
                     Log.Information("WebSocket Connected");
                     
-                    await HandleConnection(webSocket);
+                    var chatHandler = context.RequestServices.GetRequiredService<ChatHandler>();
+                    await HandleConnection(webSocket, chatHandler);
                 }
                 else
                 {
@@ -42,7 +41,7 @@ namespace ChatServer.WebSocket
             }
         }
 
-        private async Task HandleConnection(System.Net.WebSockets.WebSocket webSocket)
+        private async Task HandleConnection(System.Net.WebSockets.WebSocket webSocket, ChatHandler chatHandler)
         {
             var buffer = new byte[1024 * 4]; 
             
@@ -59,7 +58,7 @@ namespace ChatServer.WebSocket
                     var message = Encoding.UTF8.GetString(buffer, 0, receiveResult.Count);
                     Log.Information($"Received: {message}");
 
-                    await _chatHandler.HandleMessageAsync(webSocket, message);
+                    await chatHandler.HandleMessageAsync(webSocket, message);
 
                     receiveResult = await webSocket.ReceiveAsync(
                         new ArraySegment<byte>(buffer), CancellationToken.None);
@@ -77,7 +76,7 @@ namespace ChatServer.WebSocket
             finally
             {
                 // 연결이 종료되면 ChatHandler에게 알림 (방 퇴장 처리 등)
-                await _chatHandler.OnDisconnected(webSocket);
+                await chatHandler.OnDisconnected(webSocket);
                 Log.Information("WebSocket Disconnected");
             }
         }

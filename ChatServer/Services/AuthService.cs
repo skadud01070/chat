@@ -1,15 +1,16 @@
 using ChatServer.Models;
-using ChatServer.Repositories;
+using ChatServer.Repositories.Interfaces;
+using ChatServer.Services.Interfaces;
 using BCrypt.Net;
 
 namespace ChatServer.Services
 {
     // 인증(로그인, 회원가입)과 관련된 비즈니스 로직을 처리하는 서비스 클래스입니다.
-    public class AuthService
+    public class AuthService : IAuthService
     {
-        private readonly UserRepository _userRepository;
+        private readonly IUserRepository _userRepository;
 
-        public AuthService(UserRepository userRepository)
+        public AuthService(IUserRepository userRepository)
         {
             _userRepository = userRepository;
         }

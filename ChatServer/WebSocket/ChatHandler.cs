@@ -2,8 +2,11 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using ChatServer.Services;
+using ChatServer.Services.Interfaces;
 using ChatServer.Repositories;
+using ChatServer.Repositories.Interfaces;
 using ChatServer.Models;
+using ChatServer.Models.Enums;
 using Serilog;
 using System.Collections.Concurrent;
 
@@ -13,10 +16,10 @@ namespace ChatServer.WebSocket
     // 인증, 채팅방 생성/입장, 메시지 전송 등의 요청을 처리합니다.
     public class ChatHandler
     {
-        private readonly AuthService _authService;
+        private readonly IAuthService _authService;
         private readonly ChatRoomManager _chatRoomManager;
-        private readonly MessageRepository _messageRepository;
-        private readonly UserRepository _userRepository;
+        private readonly IMessageRepository _messageRepository;
+        private readonly IUserRepository _userRepository;
         // 접속 중인 사용자 관리 (사용자명 -> 소켓)
         private static readonly ConcurrentDictionary<string, System.Net.WebSockets.WebSocket> _connectedUsers = new();
         // 소켓에 대응하는 사용자명 관리 (소켓 -> 사용자명)
@@ -24,10 +27,10 @@ namespace ChatServer.WebSocket
 
         // 생성자: 필요한 서비스와 리포지토리를 주입받습니다.
         public ChatHandler(
-            AuthService authService, 
+            IAuthService authService, 
             ChatRoomManager chatRoomManager, 
-            MessageRepository messageRepository,
-            UserRepository userRepository)
+            IMessageRepository messageRepository,
+            IUserRepository userRepository)
         {
             _authService = authService;
             _chatRoomManager = chatRoomManager;
@@ -60,82 +63,93 @@ namespace ChatServer.WebSocket
                 if (root.TryGetProperty("type", out var typeElement))
                 {
                     var type = typeElement.GetString();
-                    switch (type)
+                    
+                    if (Enum.TryParse(type, out MessageType messageType))
                     {
-                        case "LOGIN": // 로그인 요청
-                            await HandleLoginAsync(webSocket, root);
-                            break;
-                        case "REGISTER": // 회원가입 요청
-                            await HandleRegisterAsync(webSocket, root);
-                            break;
-                        case "CREATE_ROOM": // 방 생성 요청
-                            await HandleCreateRoomAsync(webSocket, root);
-                            break;
-                        case "GET_ROOMS": // 방 목록 요청
-                            await HandleGetRoomsAsync(webSocket, root);
-                            break;
-                        case "JOIN_ROOM": // 방 입장 요청
-                            await HandleJoinRoomAsync(webSocket, root);
-                            break;
-                        case "SEND_MESSAGE": // 메시지 전송 요청
-                            await HandleSendMessageAsync(webSocket, root);
-                            break;
-                        case "GET_USERS": // 사용자 목록 요청
-                            await HandleGetUsersAsync(webSocket, root);
-                            break;
-                        default: // 알 수 없는 타입
-                            await SendMessageAsync(webSocket, "ERROR", "Unknown message type");
-                            break;
+                        switch (messageType)
+                        {
+                            case MessageType.LOGIN: // 로그인 요청
+                                await HandleLoginAsync(webSocket, root);
+                                break;
+                            case MessageType.REGISTER: // 회원가입 요청
+                                await HandleRegisterAsync(webSocket, root);
+                                break;
+                            case MessageType.CREATE_ROOM: // 방 생성 요청
+                                await HandleCreateRoomAsync(webSocket, root);
+                                break;
+                            case MessageType.GET_ROOMS: // 방 목록 요청
+                                await HandleGetRoomsAsync(webSocket, root);
+                                break;
+                            case MessageType.JOIN_ROOM: // 방 입장 요청
+                                await HandleJoinRoomAsync(webSocket, root);
+                                break;
+                            case MessageType.SEND_MESSAGE: // 메시지 전송 요청
+                                await HandleSendMessageAsync(webSocket, root);
+                                break;
+                            case MessageType.GET_USERS: // 사용자 목록 요청
+                                await HandleGetUsersAsync(webSocket, root);
+                                break;
+                            default: // 알 수 없는 타입
+                                await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Unknown message type");
+                                break;
+                        }
+                    }
+                    else
+                    {
+                         await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Unknown message type");
                     }
                 }
             }
             catch (JsonException)
             {
-                await SendMessageAsync(webSocket, "ERROR", "Invalid JSON format");
+                await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Invalid JSON format");
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "Error handling message");
-                await SendMessageAsync(webSocket, "ERROR", "Internal server error");
+                await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Internal server error");
             }
         }
 
         // 로그인 요청 처리
         private async Task HandleLoginAsync(System.Net.WebSockets.WebSocket webSocket, JsonElement root)
         {
+            Log.Information("Handling Login request");
             if (root.TryGetProperty("payload", out var payload))
             {
                 var username = payload.GetProperty("username").GetString();
                 var password = payload.GetProperty("password").GetString();
 
+                Log.Information($"Login attempt for user: {username}");
+
                 if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
                 {
-                    await SendMessageAsync(webSocket, "ERROR", "Username and password required");
+                    await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Username and password required");
                     return;
                 }
 
                 var user = await _authService.LoginAsync(username, password);
                 if (user != null)
                 {
-                    if (_connectedUsers.ContainsKey(username))
+                    // Race Condition 방지: TryAdd 사용
+                    if (!_connectedUsers.TryAdd(username, webSocket))
                     {
                         // 이미 접속 중이라면 에러 메시지 전송
-                        await SendMessageAsync(webSocket, "ERROR", "Duplicate login detected. You are already logged in.");
+                        await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Duplicate login detected. You are already logged in.");
                         return; 
                     }
 
-                    // 접속자 목록에 추가
-                    _connectedUsers.TryAdd(username, webSocket);
                     _socketToUser.TryAdd(webSocket, username);
 
                     // 로그인 성공 시 사용자 정보(ID 포함)를 클라이언트에 전송
                     var responsePayload = new { message = $"Welcome {user.Username}!", userId = user.UserId, username = user.Username };
-                    await SendMessageAsync(webSocket, "LOGIN_SUCCESS", responsePayload);
+                    await SendMessageAsync(webSocket, MessageType.LOGIN_SUCCESS.ToString(), responsePayload);
                     Log.Information($"User logged in: {user.Username}");
                 }
                 else
                 {
-                    await SendMessageAsync(webSocket, "ERROR", "Invalid username or password");
+                    Log.Warning($"Login failed for user: {username}");
+                    await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Invalid username or password");
                 }
             }
         }
@@ -150,19 +164,19 @@ namespace ChatServer.WebSocket
 
                 if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
                 {
-                    await SendMessageAsync(webSocket, "ERROR", "Username and password required");
+                    await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Username and password required");
                     return;
                 }
 
                 var user = await _authService.RegisterAsync(username, password);
                 if (user != null)
                 {
-                    await SendMessageAsync(webSocket, "REGISTER_SUCCESS", "Registration successful");
+                    await SendMessageAsync(webSocket, MessageType.REGISTER_SUCCESS.ToString(), "Registration successful");
                     Log.Information($"User registered: {user.Username}");
                 }
                 else
                 {
-                    await SendMessageAsync(webSocket, "ERROR", "Username already exists");
+                    await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Username already exists");
                 }
             }
         }
@@ -175,7 +189,7 @@ namespace ChatServer.WebSocket
                 var roomName = payload.GetProperty("name").GetString();
                 if (string.IsNullOrEmpty(roomName))
                 {
-                    await SendMessageAsync(webSocket, "ERROR", "Room name required");
+                    await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Room name required");
                     return;
                 }
 
@@ -183,11 +197,11 @@ namespace ChatServer.WebSocket
                 if (room != null)
                 {
                     // 방 생성 성공 시 방 정보 전송
-                    await SendMessageAsync(webSocket, "ROOM_CREATED", room);
+                    await SendMessageAsync(webSocket, MessageType.ROOM_CREATED.ToString(), room);
                 }
                 else
                 {
-                    await SendMessageAsync(webSocket, "ERROR", "Room name already exists");
+                    await SendMessageAsync(webSocket, MessageType.ERROR.ToString(), "Room name already exists");
                 }
             }
         }
@@ -196,14 +210,14 @@ namespace ChatServer.WebSocket
         private async Task HandleGetRoomsAsync(System.Net.WebSockets.WebSocket webSocket, JsonElement root)
         {
             var rooms = await _chatRoomManager.GetAllRoomsAsync();
-            await SendMessageAsync(webSocket, "ROOMS_LIST", rooms);
+            await SendMessageAsync(webSocket, MessageType.ROOMS_LIST.ToString(), rooms);
         }
 
         
         private async Task HandleGetUsersAsync(System.Net.WebSockets.WebSocket webSocket, JsonElement root)
         {
             var users = await _userRepository.GetAllUsersAsync();
-            await SendMessageAsync(webSocket, "USERS_LIST", users);
+            await SendMessageAsync(webSocket, MessageType.USERS_LIST.ToString(), users);
         }
 
         // 방 입장 요청 처리
@@ -219,11 +233,11 @@ namespace ChatServer.WebSocket
                 _chatRoomManager.JoinRoom(roomId, webSocket, userId);
 
                 // 2. 입장 성공 메시지 전송
-                await SendMessageAsync(webSocket, "JOIN_SUCCESS", new { roomId });
+                await SendMessageAsync(webSocket, MessageType.JOIN_SUCCESS.ToString(), new { roomId });
 
                 // 3. 이전 대화 내용(최근 50개) 로드하여 전송
                 var recentMessages = await _messageRepository.GetRecentMessagesAsync(roomId);
-                await SendMessageAsync(webSocket, "RECENT_MESSAGES", recentMessages);
+                await SendMessageAsync(webSocket, MessageType.RECENT_MESSAGES.ToString(), recentMessages);
             }
         }
 
@@ -261,7 +275,7 @@ namespace ChatServer.WebSocket
                 };
                 
                 // ChatRoomManager를 통해 전송 (JSON 직렬화 필요)
-                var json = JsonSerializer.Serialize(new { type = "NEW_MESSAGE", payload = broadcastMessage });
+                var json = JsonSerializer.Serialize(new { type = MessageType.NEW_MESSAGE.ToString(), payload = broadcastMessage });
                 await _chatRoomManager.BroadcastToRoomAsync(roomId, json);
             }
         }

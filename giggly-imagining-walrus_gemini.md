@@ -3,7 +3,7 @@
 ## 프로젝트 개요
 - **Frontend**: TypeScript, Vite, Vanilla JS (Component-based Architecture)
 - **Backend**: C# ASP.NET Core 8.0, SQLite, Dapper
-- **현재 상태**: Phase 4 완료, Phase 5 대기 중
+- **현재 상태**: 모든 Phase (1-5) 완료
 
 ---
 
@@ -47,6 +47,7 @@
 
 ### Backend
 - **Middleware 개선**: `WebSocketMiddleware`에서 `ChatHandler`를 요청 범위(Request Scope) 내에서 해결하도록 수정
+- **상태 관리 통합**: WebSocket 연결 관리를 `ChatRoomManager`로 일원화
 
 ---
 
@@ -63,12 +64,18 @@
 
 ---
 
-## 🔜 Phase 5: Validation 및 보안 강화 (예정)
+## ✅ Phase 5: Validation 및 보안 강화 (완료)
 
 ### Frontend
-- **Validator**: 입력값 검증 로직 (`src/utils/Validator.ts`)
-- **보안**: `sessionStorage` 의존성 감소 및 보안 강화
+- **Validator 도입**: `src/utils/Validator.ts` 구현
+  - 사용자 이름, 비밀번호, 방 이름, 메시지 내용에 대한 클라이언트 측 검증 로직 추가
+  - `AuthForm`, `RoomList`, `ChatRoom` 컴포넌트에 검증 로직 통합
 
 ### Backend
-- **Validation Service**: 서버 측 입력 검증
-- **보안**: 비밀번호 정책 강화, SQL Injection 방지 (Dapper 파라미터 바인딩 확인)
+- **Validation Service**: `IValidationService` 및 `ValidationService` 구현
+  - 서버 측에서 모든 입력값(로그인, 회원가입, 방 생성, 메시지 전송)에 대한 검증 수행
+- **보안 및 안정성**:
+  - `AuthService` 및 `ChatHandler`에 서버 측 검증 로직 통합
+  - 구조화된 로깅(Structured Logging) 적용으로 디버깅 및 모니터링 강화
+  - 구체적인 예외 처리(Exception Handling)로 서버 안정성 확보
+- **WebSocket 관리 강화**: `ChatRoomManager`를 통한 중앙 집중식 연결 및 사용자 매핑 관리

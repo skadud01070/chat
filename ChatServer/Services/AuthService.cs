@@ -9,14 +9,22 @@ namespace ChatServer.Services
     public class AuthService : IAuthService
     {
         private readonly IUserRepository _userRepository;
+        private readonly IValidationService _validationService;
 
-        public AuthService(IUserRepository userRepository)
+        public AuthService(IUserRepository userRepository, IValidationService validationService)
         {
             _userRepository = userRepository;
+            _validationService = validationService;
         }
 
         public async Task<User?> RegisterAsync(string username, string password)
         {
+            var usernameValidation = _validationService.ValidateUsername(username);
+            if (!usernameValidation.IsValid) return null;
+
+            var passwordValidation = _validationService.ValidatePassword(password);
+            if (!passwordValidation.IsValid) return null;
+
             var existingUser = await _userRepository.GetByUsernameAsync(username);
             if (existingUser != null)
             {
@@ -40,6 +48,12 @@ namespace ChatServer.Services
 
         public async Task<User?> LoginAsync(string username, string password)
         {
+            var usernameValidation = _validationService.ValidateUsername(username);
+            if (!usernameValidation.IsValid) return null;
+
+            var passwordValidation = _validationService.ValidatePassword(password);
+            if (!passwordValidation.IsValid) return null;
+
             var user = await _userRepository.GetByUsernameAsync(username);
             if (user == null)
             {

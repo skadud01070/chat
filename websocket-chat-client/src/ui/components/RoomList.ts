@@ -2,6 +2,7 @@ import { WebSocketClient } from '../../client/WebSocketClient';
 import type { Room } from '../../types/models';
 import { AppState } from '../../state/AppState';
 import { toast, ToastType } from './Toast';
+import { Validator } from '../../utils/Validator';
 
 export class RoomList {
     private createRoomButton: HTMLElement;
@@ -40,10 +41,13 @@ export class RoomList {
 
     private handleCreateRoom(): void {
         const name = this.roomNameInput.value.trim();
-        if (!name) {
-            toast.show('Room name is required', ToastType.WARNING);
+
+        const validation = Validator.validateRoomName(name);
+        if (!validation.isValid) {
+            toast.show(validation.errors[0], ToastType.WARNING);
             return;
         }
+
         this.webSocketClient.createRoom(name);
         this.roomNameInput.value = '';
     }

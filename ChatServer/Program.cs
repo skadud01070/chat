@@ -33,6 +33,7 @@ builder.Services.AddScoped<IMessageRepository, MessageRepository>();
 
 // Services (비즈니스 로직 계층) - Scoped로 변경
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IValidationService, ValidationService>();
 
 // 상태 관리가 필요한 서비스는 Singleton 유지
 builder.Services.AddSingleton<ChatRoomManager>();

@@ -1,6 +1,7 @@
 import { WebSocketClient } from '../../client/WebSocketClient';
 import { EventEmitter } from '../../utils/EventEmitter';
 import { toast, ToastType } from './Toast';
+import { Validator } from '../../utils/Validator';
 
 interface AuthFormEvents {
     loginSuccess: void;
@@ -42,8 +43,16 @@ export class AuthForm extends EventEmitter<AuthFormEvents> {
     private handleLogin(): void {
         const username = this.usernameInput.value.trim();
         const password = this.passwordInput.value.trim();
-        if (!username || !password) {
-            toast.show('Username and password are required', ToastType.WARNING);
+
+        const usernameValidation = Validator.validateUsername(username);
+        if (!usernameValidation.isValid) {
+            toast.show(usernameValidation.errors[0], ToastType.WARNING);
+            return;
+        }
+
+        const passwordValidation = Validator.validatePassword(password);
+        if (!passwordValidation.isValid) {
+            toast.show(passwordValidation.errors[0], ToastType.WARNING);
             return;
         }
 
@@ -55,10 +64,19 @@ export class AuthForm extends EventEmitter<AuthFormEvents> {
     private handleRegister(): void {
         const username = this.usernameInput.value.trim();
         const password = this.passwordInput.value.trim();
-        if (!username || !password) {
-            toast.show('Username and password are required', ToastType.WARNING);
+
+        const usernameValidation = Validator.validateUsername(username);
+        if (!usernameValidation.isValid) {
+            toast.show(usernameValidation.errors[0], ToastType.WARNING);
             return;
         }
+
+        const passwordValidation = Validator.validatePassword(password);
+        if (!passwordValidation.isValid) {
+            toast.show(passwordValidation.errors[0], ToastType.WARNING);
+            return;
+        }
+
         this.webSocketClient.register(username, password);
     }
 

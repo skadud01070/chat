@@ -23,9 +23,34 @@ namespace ChatServer.Services
         // WebSocket 연결이 어떤 사용자인지 매핑 (Key: WebSocket, Value: UserId)
         private readonly ConcurrentDictionary<System.Net.WebSockets.WebSocket, int> _socketUsers = new();
 
+        // 접속 중인 사용자 관리 (Key: Username, Value: WebSocket)
+        private readonly ConcurrentDictionary<string, System.Net.WebSockets.WebSocket> _connectedUsers = new();
+
         public ChatRoomManager(IServiceScopeFactory scopeFactory)
         {
             _scopeFactory = scopeFactory;
+        }
+
+        public bool TryAddUser(string username, System.Net.WebSockets.WebSocket socket, int userId)
+        {
+            if (_connectedUsers.TryAdd(username, socket))
+            {
+                _socketUsers.TryAdd(socket, userId);
+                return true;
+            }
+            return false;
+        }
+
+        public bool IsUserConnected(string username)
+        {
+            return _connectedUsers.ContainsKey(username);
+        }
+
+        public string? GetUsername(System.Net.WebSockets.WebSocket socket)
+        {
+            // 이 부분은 _socketUsers와 별개로 Username 매핑이 필요할 수 있음.
+            // 일단 _connectedUsers를 뒤져서 찾거나, 별도의 역매핑을 추가.
+            return _connectedUsers.FirstOrDefault(x => x.Value == socket).Key;
         }
 
         // 초기화: DB에 있는 모든 방을 메모리에 로드합니다.
@@ -189,9 +214,16 @@ namespace ChatServer.Services
         public void RemoveClient(System.Net.WebSockets.WebSocket socket)
         {
             // 1. 사용자 매핑 정보에서 제거
+            var username = GetUsername(socket);
+            if (!string.IsNullOrEmpty(username))
+            {
+                _connectedUsers.TryRemove(username, out _);
+                Log.Information($"User {username} disconnected.");
+            }
+
             if (_socketUsers.TryRemove(socket, out var userId))
             {
-                Log.Information($"User {userId} disconnected.");
+                Log.Information($"User ID {userId} mapping removed.");
             }
 
             // 2. 모든 방을 순회하며 해당 소켓이 있으면 제거

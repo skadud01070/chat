@@ -2,6 +2,7 @@ import { WebSocketClient } from '../../client/WebSocketClient';
 import { EventEmitter } from '../../utils/EventEmitter';
 import { AppState } from '../../state/AppState';
 import { toast, ToastType } from './Toast';
+import { Validator } from '../../utils/Validator';
 
 interface ChatRoomEvents {
     leave: void;
@@ -55,10 +56,17 @@ export class ChatRoom extends EventEmitter<ChatRoomEvents> {
         const message = this.messageInput.value.trim();
         const currentRoom = this.appState.getCurrentRoom();
 
-        if (!message || !currentRoom) {
-            toast.show('Message is required', ToastType.WARNING);
+        const validation = Validator.validateMessage(message);
+        if (!validation.isValid) {
+            toast.show(validation.errors[0], ToastType.WARNING);
             return;
         }
+
+        if (!currentRoom) {
+            toast.show('You are not in a room', ToastType.WARNING);
+            return;
+        }
+
         this.webSocketClient.sendMessage(currentRoom.RoomId, message);
         this.messageInput.value = '';
     }

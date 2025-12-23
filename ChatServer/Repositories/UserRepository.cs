@@ -24,7 +24,7 @@ namespace ChatServer.Repositories
         {
             using var connection = _connectionFactory.CreateConnection();
             return await connection.QuerySingleOrDefaultAsync<User>(
-                "SELECT * FROM Users WHERE UserId = @UserId", new { userId });
+                "SELECT * FROM Users WHERE UserId = @UserId", new { UserId = userId });
         }
 
         /// <summary>
@@ -34,7 +34,7 @@ namespace ChatServer.Repositories
         {
             using var connection = _connectionFactory.CreateConnection();
             return await connection.QuerySingleOrDefaultAsync<User>(
-                "SELECT * FROM Users WHERE Username = @Username", new { username });
+                "SELECT * FROM Users WHERE Username = @Username", new { Username = username });
         }
 
         /// <summary>

@@ -37,6 +37,16 @@ namespace ChatServer.Repositories
         }
 
         /// <summary>
+        /// 방 ID로 채팅방을 조회합니다.
+        /// </summary>
+        public async Task<ChatRoom?> GetByRoomIdAsync(int roomId)
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            return await connection.QuerySingleOrDefaultAsync<ChatRoom>(
+                "SELECT * FROM ChatRooms WHERE RoomId = @RoomId", new { roomId });
+        }
+
+        /// <summary>
         /// 새로운 채팅방을 데이터베이스에 추가합니다.
         /// </summary>
         /// <returns>생성된 방의 ID</returns>

@@ -1,9 +1,8 @@
 using ChatServer.Database;
 using ChatServer.Models;
-using ChatServer.Models.Options;
+using ChatServer.Models.DTOs;
 using ChatServer.Repositories.Interfaces;
 using Dapper;
-using Microsoft.Extensions.Options;
 
 namespace ChatServer.Repositories
 {
@@ -35,19 +34,19 @@ namespace ChatServer.Repositories
         /// 특정 채팅방의 최근 메시지 목록을 조회합니다.
         /// </summary>
         /// <param name="roomId">방 ID</param>
-        /// <param name="limit">조회할 최대 메시지 수</param>
-        public async Task<IEnumerable<object>> GetRecentMessagesAsync(int roomId, int limit)
+        /// <param name="count">조회할 최대 메시지 수</param>
+        public async Task<IEnumerable<MessageDto>> GetRecentMessagesAsync(int roomId, int count = 50)
         {
             using var connection = _connectionFactory.CreateConnection();
             // 사용자 이름과 함께 메시지 조회
-            return await connection.QueryAsync<object>(
+            return await connection.QueryAsync<MessageDto>(
                 @"SELECT m.Content, m.SentAt, u.Username 
                   FROM Messages m 
                   JOIN Users u ON m.UserId = u.UserId 
                   WHERE m.RoomId = @RoomId 
                   ORDER BY m.SentAt DESC 
                   LIMIT @Limit",
-                new { RoomId = roomId, Limit = limit });
+                new { RoomId = roomId, Limit = count });
         }
     }
 }

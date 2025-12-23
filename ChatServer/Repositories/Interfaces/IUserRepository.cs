@@ -8,5 +8,6 @@ namespace ChatServer.Repositories.Interfaces
         Task<User?> GetByUserIdAsync(int userId);
         Task<int> CreateUserAsync(User user);
         Task<IEnumerable<User>> GetAllUsersAsync();
+        Task<IEnumerable<User>> GetUsersByIdsAsync(IEnumerable<int> userIds);
     }
 }

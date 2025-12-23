@@ -1,3 +1,6 @@
+/**
+ * 토스트 알림의 타입을 정의합니다.
+ */
 export const ToastType = {
   INFO: 'info',
   SUCCESS: 'success',
@@ -7,65 +10,50 @@ export const ToastType = {
 
 export type ToastType = typeof ToastType[keyof typeof ToastType];
 
+/**
+ * 화면에 토스트 알림을 표시하고 관리하는 클래스입니다.
+ */
 export class ToastManager {
   private container: HTMLElement;
 
   constructor() {
-    this.container = document.createElement('div');
-    this.container.id = 'toast-container';
-    document.body.appendChild(this.container);
-    this.addStyles();
+    // 토스트를 담을 컨테이너 생성 및 추가
+    let existingContainer = document.getElementById('toast-container');
+    if (existingContainer) {
+      this.container = existingContainer;
+    } else {
+      this.container = document.createElement('div');
+      this.container.id = 'toast-container';
+      document.body.appendChild(this.container);
+    }
   }
 
-  private addStyles(): void {
-    const style = document.createElement('style');
-    style.textContent = `
-      #toast-container {
-        position: fixed;
-        top: 20px;
-        right: 20px;
-        z-index: 1000;
-      }
-      .toast {
-        min-width: 250px;
-        margin-bottom: 10px;
-        padding: 15px;
-        border-radius: 4px;
-        color: white;
-        opacity: 0;
-        transition: opacity 0.3s ease-in-out;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-      }
-      .toast.show {
-        opacity: 1;
-      }
-      .toast.fade-out {
-        opacity: 0;
-      }
-      .toast-info { background-color: #2196F3; }
-      .toast-success { background-color: #4CAF50; }
-      .toast-warning { background-color: #ff9800; }
-      .toast-error { background-color: #f44336; }
-    `;
-    document.head.appendChild(style);
-  }
-
+  /**
+   * 새로운 토스트 알림을 화면에 표시합니다.
+   * @param message 표시할 메시지
+   * @param type 알림 타입 (INFO, SUCCESS, WARNING, ERROR)
+   * @param duration 표시 시간 (밀리초)
+   */
   show(message: string, type: ToastType = ToastType.INFO, duration: number = 3000): void {
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    toast.textContent = message;
-    this.container.appendChild(toast);
+    const toastElement = document.createElement('div');
+    toastElement.className = `toast toast-${type}`;
+    toastElement.textContent = message;
+    this.container.appendChild(toastElement);
 
-    // Trigger reflow
-    toast.offsetHeight;
-    toast.classList.add('show');
+    // 애니메이션을 위해 리플로우 강제 발생
+    toastElement.offsetHeight;
+    toastElement.classList.add('show');
 
+    // 지정된 시간 후 제거
     setTimeout(() => {
-      toast.classList.remove('show');
-      toast.classList.add('fade-out');
-      setTimeout(() => toast.remove(), 300);
+      toastElement.classList.remove('show');
+      toastElement.classList.add('fade-out');
+      setTimeout(() => toastElement.remove(), 300);
     }, duration);
   }
 }
 
+/**
+ * 전역적으로 사용할 수 있는 ToastManager 인스턴스입니다.
+ */
 export const toast = new ToastManager();

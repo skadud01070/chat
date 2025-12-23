@@ -7,6 +7,9 @@ interface AuthFormEvents {
     loginSuccess: void;
 }
 
+/**
+ * 사용자 인증(로그인 및 회원가입)을 담당하는 UI 컴포넌트입니다.
+ */
 export class AuthForm extends EventEmitter<AuthFormEvents> {
     private container: HTMLElement;
     private loginButton: HTMLElement;
@@ -27,6 +30,9 @@ export class AuthForm extends EventEmitter<AuthFormEvents> {
         this.setupEventListeners();
     }
 
+    /**
+     * 버튼 클릭 및 키 입력 이벤트를 설정합니다.
+     */
     private setupEventListeners(): void {
         this.loginButton.addEventListener('click', () => this.handleLogin());
         this.registerButton.addEventListener('click', () => this.handleRegister());
@@ -40,6 +46,9 @@ export class AuthForm extends EventEmitter<AuthFormEvents> {
         });
     }
 
+    /**
+     * 로그인 요청을 처리합니다. 입력값 검증 후 서버로 전송합니다.
+     */
     private handleLogin(): void {
         const username = this.usernameInput.value.trim();
         const password = this.passwordInput.value.trim();
@@ -61,6 +70,9 @@ export class AuthForm extends EventEmitter<AuthFormEvents> {
         this.webSocketClient.login(username, password);
     }
 
+    /**
+     * 회원가입 요청을 처리합니다. 입력값 검증 후 서버로 전송합니다.
+     */
     private handleRegister(): void {
         const username = this.usernameInput.value.trim();
         const password = this.passwordInput.value.trim();
@@ -80,11 +92,19 @@ export class AuthForm extends EventEmitter<AuthFormEvents> {
         this.webSocketClient.register(username, password);
     }
 
+    /**
+     * 인증 섹션을 화면에 표시합니다.
+     */
     public show(): void {
+        this.container.classList.add('active');
         this.container.style.display = 'block';
     }
 
+    /**
+     * 인증 섹션을 화면에서 숨깁니다.
+     */
     public hide(): void {
+        this.container.classList.remove('active');
         this.container.style.display = 'none';
     }
 }

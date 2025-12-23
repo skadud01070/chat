@@ -14,5 +14,12 @@ namespace ChatServer.Services.Interfaces
     {
         public bool IsValid { get; set; }
         public List<string> Errors { get; set; } = new();
+
+        public static ValidationResult Success() => new ValidationResult { IsValid = true };
+        public static ValidationResult Fail(string error) => new ValidationResult 
+        { 
+            IsValid = false, 
+            Errors = new List<string> { error } 
+        };
     }
 }

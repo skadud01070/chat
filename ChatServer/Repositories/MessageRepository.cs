@@ -1,12 +1,15 @@
 using ChatServer.Database;
 using ChatServer.Models;
-using ChatServer.Models.DTOs;
+using ChatServer.Models.Options;
 using ChatServer.Repositories.Interfaces;
 using Dapper;
+using Microsoft.Extensions.Options;
 
 namespace ChatServer.Repositories
 {
-    // 채팅 메시지에 대한 DB 작업을 전담하는 저장소(Repository) 클래스입니다.
+    /// <summary>
+    /// SQLite 데이터베이스에서 채팅 메시지를 관리하는 저장소 클래스입니다.
+    /// </summary>
     public class MessageRepository : IMessageRepository
     {
         private readonly ConnectionFactory _connectionFactory;
@@ -16,32 +19,35 @@ namespace ChatServer.Repositories
             _connectionFactory = connectionFactory;
         }
 
-        // 특정 채팅방의 최근 메시지들을 조회하는 함수 (최신순 50개)
-        public async Task<IEnumerable<MessageDto>> GetRecentMessagesAsync(int roomId, int count = 50)
-        {
-            using var connection = _connectionFactory.CreateConnection();
-            // JOIN을 사용하여 보낸 사람의 이름(Username)도 함께 가져옵니다.
-            const string sql = @"
-                SELECT m.MessageId, m.Content, m.SentAt, u.Username 
-                FROM Messages m
-                JOIN Users u ON m.UserId = u.UserId
-                WHERE m.RoomId = @RoomId
-                ORDER BY m.SentAt DESC
-                LIMIT @Count";
-            
-            return await connection.QueryAsync<MessageDto>(sql, new { RoomId = roomId, Count = count });
-        }
-
-        // 메시지를 저장하는 함수
+        /// <summary>
+        /// 새로운 메시지를 데이터베이스에 저장합니다.
+        /// </summary>
+        /// <returns>저장된 메시지의 ID</returns>
         public async Task<int> SaveMessageAsync(Message message)
         {
             using var connection = _connectionFactory.CreateConnection();
-            const string sql = @"
-                INSERT INTO Messages (RoomId, UserId, Content) 
-                VALUES (@RoomId, @UserId, @Content);
-                SELECT last_insert_rowid();";
-            
-            return await connection.ExecuteScalarAsync<int>(sql, message);
+            return await connection.ExecuteScalarAsync<int>(
+                "INSERT INTO Messages (RoomId, UserId, Content, SentAt) VALUES (@RoomId, @UserId, @Content, @SentAt); SELECT last_insert_rowid();",
+                message);
+        }
+
+        /// <summary>
+        /// 특정 채팅방의 최근 메시지 목록을 조회합니다.
+        /// </summary>
+        /// <param name="roomId">방 ID</param>
+        /// <param name="limit">조회할 최대 메시지 수</param>
+        public async Task<IEnumerable<object>> GetRecentMessagesAsync(int roomId, int limit)
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            // 사용자 이름과 함께 메시지 조회
+            return await connection.QueryAsync<object>(
+                @"SELECT m.Content, m.SentAt, u.Username 
+                  FROM Messages m 
+                  JOIN Users u ON m.UserId = u.UserId 
+                  WHERE m.RoomId = @RoomId 
+                  ORDER BY m.SentAt DESC 
+                  LIMIT @Limit",
+                new { RoomId = roomId, Limit = limit });
         }
     }
 }

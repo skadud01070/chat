@@ -8,7 +8,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ChatServer.Services
 {
-    // 메모리 상에서 활성 채팅방과 접속자들을 관리하는 서비스 클래스입니다.
+    /// <summary>
+    /// 메모리 상에서 활성 채팅방과 접속자들의 WebSocket 연결을 관리하는 서비스 클래스입니다.
+    /// </summary>
     public class ChatRoomManager
     {
         private readonly IServiceScopeFactory _scopeFactory;
@@ -17,7 +19,6 @@ namespace ChatServer.Services
         private readonly ConcurrentDictionary<int, ChatRoom> _activeRooms = new();
 
         // 각 채팅방에 접속해 있는 WebSocket 연결 목록 (Key: RoomId, Value: List of WebSockets)
-        // System.Net.WebSockets.WebSocket으로 명시하여 네임스페이스 충돌 방지
         private readonly ConcurrentDictionary<int, List<System.Net.WebSockets.WebSocket>> _roomConnections = new();
 
         // WebSocket 연결이 어떤 사용자인지 매핑 (Key: WebSocket, Value: UserId)
@@ -31,6 +32,13 @@ namespace ChatServer.Services
             _scopeFactory = scopeFactory;
         }
 
+        /// <summary>
+        /// 새로운 접속자를 관리 목록에 추가합니다.
+        /// </summary>
+        /// <param name="username">사용자 이름</param>
+        /// <param name="socket">WebSocket 연결</param>
+        /// <param name="userId">사용자 ID</param>
+        /// <returns>추가 성공 여부 (이미 접속 중인 경우 false)</returns>
         public bool TryAddUser(string username, System.Net.WebSockets.WebSocket socket, int userId)
         {
             if (_connectedUsers.TryAdd(username, socket))
@@ -41,19 +49,25 @@ namespace ChatServer.Services
             return false;
         }
 
+        /// <summary>
+        /// 특정 사용자가 현재 접속 중인지 확인합니다.
+        /// </summary>
         public bool IsUserConnected(string username)
         {
             return _connectedUsers.ContainsKey(username);
         }
 
+        /// <summary>
+        /// WebSocket 연결에 대응하는 사용자 이름을 가져옵니다.
+        /// </summary>
         public string? GetUsername(System.Net.WebSockets.WebSocket socket)
         {
-            // 이 부분은 _socketUsers와 별개로 Username 매핑이 필요할 수 있음.
-            // 일단 _connectedUsers를 뒤져서 찾거나, 별도의 역매핑을 추가.
             return _connectedUsers.FirstOrDefault(x => x.Value == socket).Key;
         }
 
-        // 초기화: DB에 있는 모든 방을 메모리에 로드합니다.
+        /// <summary>
+        /// 서버 시작 시 DB에 있는 모든 채팅방 정보를 메모리로 로드합니다.
+        /// </summary>
         public async Task LoadRoomsAsync()
         {
             using (var scope = _scopeFactory.CreateScope())
@@ -69,7 +83,11 @@ namespace ChatServer.Services
             }
         }
 
-        // 새로운 방을 생성하고 메모리에 추가합니다.
+        /// <summary>
+        /// 새로운 채팅방을 생성하고 메모리에 등록합니다.
+        /// </summary>
+        /// <param name="name">방 이름</param>
+        /// <returns>생성된 방 정보 DTO, 실패 시 null</returns>
         public async Task<RoomDto?> CreateRoomAsync(string name)
         {
             using (var scope = _scopeFactory.CreateScope())
@@ -101,33 +119,42 @@ namespace ChatServer.Services
             }
         }
 
-        // 모든 방 목록을 반환합니다.
-        public IEnumerable<ChatRoom> GetAllRooms()
-        {
-            return _activeRooms.Values;
-        }
-        
-        
+        /// <summary>
+        /// 모든 채팅방 목록과 현재 접속자 정보를 가져옵니다. (N+1 문제 해결 버전)
+        /// </summary>
         public async Task<IEnumerable<RoomDto>> GetAllRoomsAsync()
         {
             using (var scope = _scopeFactory.CreateScope())
             {
                 var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
                 
+                // 1. 모든 참가자 ID 수집 (N+1 방지)
+                var allParticipantIds = _roomConnections.Values
+                    .SelectMany(connections => {
+                        lock(connections) {
+                            return connections
+                                .Where(s => _socketUsers.TryGetValue(s, out _))
+                                .Select(s => _socketUsers[s])
+                                .ToList();
+                        }
+                    })
+                    .Distinct()
+                    .ToList();
+
+                // 2. 단일 쿼리로 모든 사용자 정보 조회
+                var users = await userRepository.GetUsersByIdsAsync(allParticipantIds);
+                var userDict = users.ToDictionary(u => u.UserId, u => u.Username);
+
                 var roomsWithParticipants = new List<RoomDto>();
 
                 foreach (var room in _activeRooms.Values)
                 {
                     var participantsUserIds = GetParticipantsUserIds(room.RoomId);
-                    var participantsUserNames = new List<string>();
-                    foreach (var userId in participantsUserIds)
-                    {
-                        var user = await userRepository.GetByUserIdAsync(userId);
-                        if (user != null)
-                        {
-                            participantsUserNames.Add(user.Username);
-                        }
-                    }
+                    var participantsUserNames = participantsUserIds
+                        .Where(id => userDict.ContainsKey(id))
+                        .Select(id => userDict[id])
+                        .ToList();
+
                     roomsWithParticipants.Add(new RoomDto
                     {
                         RoomId = room.RoomId,
@@ -140,27 +167,37 @@ namespace ChatServer.Services
             }
         }
 
+        /// <summary>
+        /// 특정 방에 접속 중인 사용자 ID 목록을 가져옵니다.
+        /// </summary>
         private List<int> GetParticipantsUserIds(int roomId)
         {
             if (_roomConnections.TryGetValue(roomId, out var connections))
             {
                 lock (connections)
                 {
-                    return connections
-                        .Where(socket => _socketUsers.TryGetValue(socket, out var userId))
-                        .Select(socket => _socketUsers[socket])
-                        .ToList();
+                    var result = new List<int>();
+                    foreach (var socket in connections)
+                    {
+                        if (_socketUsers.TryGetValue(socket, out var userId))
+                        {
+                            result.Add(userId);
+                        }
+                    }
+                    return result;
                 }
             }
             return new List<int>();
         }
 
-        // 사용자를 특정 방에 입장시킵니다.
+        /// <summary>
+        /// 사용자를 특정 채팅방의 접속 목록에 추가합니다.
+        /// </summary>
         public void JoinRoom(int roomId, System.Net.WebSockets.WebSocket socket, int userId)
         {
             if (_roomConnections.TryGetValue(roomId, out var connections))
             {
-                lock (connections) // 리스트 수정 시 동기화 필요
+                lock (connections)
                 {
                     if (!connections.Contains(socket))
                     {
@@ -172,7 +209,9 @@ namespace ChatServer.Services
             }
         }
 
-        // 사용자가 연결을 끊거나 방을 나갈 때 처리합니다.
+        /// <summary>
+        /// 사용자를 특정 채팅방의 접속 목록에서 제거합니다.
+        /// </summary>
         public void LeaveRoom(int roomId, System.Net.WebSockets.WebSocket socket)
         {
             if (_roomConnections.TryGetValue(roomId, out var connections))
@@ -181,23 +220,25 @@ namespace ChatServer.Services
                 {
                     connections.Remove(socket);
                 }
-                // 여기서는 _socketUsers에서 제거하지 않음 (RemoveClient에서 처리)
                 Log.Information($"Socket removed from room {roomId}");
             }
         }
 
-        // 특정 방에 있는 모든 사용자에게 메시지를 브로드캐스트합니다.
-        public async Task BroadcastToRoomAsync(int roomId, string message)
+        /// <summary>
+        /// 특정 채팅방에 있는 모든 접속자에게 메시지를 전송합니다.
+        /// </summary>
+        /// <param name="roomId">방 ID</param>
+        /// <param name="buffer">전송할 메시지 바이트 배열</param>
+        public async Task BroadcastToRoomAsync(int roomId, byte[] buffer)
         {
             if (_roomConnections.TryGetValue(roomId, out var connections))
             {
                 List<System.Net.WebSockets.WebSocket> targets;
                 lock (connections)
                 {
-                    targets = connections.ToList(); // 현재 접속자 목록 복사
+                    targets = connections.ToList();
                 }
 
-                var buffer = System.Text.Encoding.UTF8.GetBytes(message);
                 var segment = new ArraySegment<byte>(buffer);
 
                 foreach (var socket in targets)
@@ -210,10 +251,11 @@ namespace ChatServer.Services
             }
         }
 
-        // 사용자가 연결을 끊었을 때 모든 방에서 제거하는 함수
+        /// <summary>
+        /// 클라이언트 연결이 종료되었을 때 모든 관리 목록에서 제거합니다.
+        /// </summary>
         public void RemoveClient(System.Net.WebSockets.WebSocket socket)
         {
-            // 1. 사용자 매핑 정보에서 제거
             var username = GetUsername(socket);
             if (!string.IsNullOrEmpty(username))
             {
@@ -226,7 +268,6 @@ namespace ChatServer.Services
                 Log.Information($"User ID {userId} mapping removed.");
             }
 
-            // 2. 모든 방을 순회하며 해당 소켓이 있으면 제거
             foreach (var roomId in _roomConnections.Keys)
             {
                 LeaveRoom(roomId, socket);

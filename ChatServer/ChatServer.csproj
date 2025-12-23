@@ -20,4 +20,10 @@
     </None>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="ChatServer.Tests\**" />
+    <EmbeddedResource Remove="ChatServer.Tests\**" />
+    <None Remove="ChatServer.Tests\**" />
+  </ItemGroup>
+
 </Project>

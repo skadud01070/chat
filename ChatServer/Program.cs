@@ -20,6 +20,12 @@ builder.Host.UseSerilog();
 // 설정 파일(appsettings.json) 로드
 builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
 
+// Options Pattern 적용
+builder.Services.Configure<ChatServer.Models.Options.WebSocketOptions>(
+    builder.Configuration.GetSection("WebSocket"));
+builder.Services.Configure<ChatServer.Models.Options.ChatOptions>(
+    builder.Configuration.GetSection("Chat"));
+
 // 3. 의존성 주입(Dependency Injection) 컨테이너에 서비스 등록
 
 // Database 관련
@@ -53,9 +59,10 @@ using (var scope = app.Services.CreateScope())
 }
 
 // 6. WebSocket 옵션 설정 및 활성화
+var wsConfig = builder.Configuration.GetSection("WebSocket").Get<ChatServer.Models.Options.WebSocketOptions>();
 var webSocketOptions = new WebSocketOptions
 {
-    KeepAliveInterval = TimeSpan.FromMinutes(2)
+    KeepAliveInterval = TimeSpan.FromSeconds(wsConfig?.KeepAliveIntervalSeconds ?? 120)
 };
 app.UseWebSockets(webSocketOptions);
 

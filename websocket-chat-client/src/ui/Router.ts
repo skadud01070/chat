@@ -1,3 +1,7 @@
+/**
+ * 클라이언트 사이드 라우팅을 관리하는 클래스입니다.
+ * URL 경로에 따라 로그인 화면 또는 로비 화면으로의 전환을 제어합니다.
+ */
 export class Router {
     private showLogin: () => void;
     private showLobby: () => void;
@@ -9,16 +13,22 @@ export class Router {
         this.showLogin = showLogin;
         this.showLobby = showLobby;
 
-        // 뒤로가기/앞으로가기 이벤트 감지
+        // 브라우저의 뒤로가기/앞으로가기 이벤트 감지
         window.addEventListener('popstate', () => this.handleRoute());
     }
 
-    // 초기 라우팅 실행
+    /**
+     * 초기 라우팅을 실행합니다. 현재 URL에 맞는 화면을 표시합니다.
+     */
     public init(): void {
         this.handleRoute();
     }
 
-    // 페이지 이동 (URL 변경 + 화면 전환)
+    /**
+     * 지정된 경로로 이동하고 화면을 전환합니다.
+     * @param path 이동할 경로 (예: '/lobby', '/login')
+     * @param replace 히스토리를 대체할지 여부
+     */
     public navigate(path: string, replace: boolean = false): void {
         if (replace) {
             history.replaceState(null, '', path);
@@ -28,36 +38,37 @@ export class Router {
         this.handleRoute();
     }
 
-    // 현재 URL에 따라 화면 전환 로직 수행
+    /**
+     * 현재 URL 경로와 로그인 상태를 확인하여 적절한 화면 전환 콜백을 호출합니다.
+     */
     private handleRoute(): void {
         const path = window.location.pathname;
         const isLoggedIn = !!sessionStorage.getItem('chat_username');
 
         console.log(`[Router] Path: ${path}, LoggedIn: ${isLoggedIn}`);
 
-        // 1. 로비 접근
+        // 1. 로비 접근 시도
         if (path === '/lobby') {
             if (!isLoggedIn) {
-                alert('로그인이 필요한 서비스입니다.');
-                this.navigate('/', true); // 로그인 화면으로 리다이렉트
+                this.navigate('/login', true);
                 return;
             }
             this.showLobby();
         }
-        // 2. 로그인 페이지 접근 (기본 경로 포함)
+        // 2. 로그인 페이지 접근
         else if (path === '/') {
             this.navigate('/login', true);
         }
         else if (path === '/login') {
             if (isLoggedIn) {
-                this.navigate('/lobby', true); // 로비로 리다이렉트
+                this.navigate('/lobby', true);
                 return;
             }
             this.showLogin();
         }
-        // 3. 그 외 경로는 로그인 화면으로
+        // 3. 정의되지 않은 경로는 로그인 화면으로 리다이렉트
         else {
-            this.navigate('/', true);
+            this.navigate('/login', true);
         }
     }
 }

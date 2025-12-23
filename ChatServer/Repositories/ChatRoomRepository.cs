@@ -5,7 +5,9 @@ using Dapper;
 
 namespace ChatServer.Repositories
 {
-    // 채팅방 정보에 대한 DB 작업을 전담하는 저장소(Repository) 클래스입니다.
+    /// <summary>
+    /// SQLite 데이터베이스에서 채팅방 정보를 관리하는 저장소 클래스입니다.
+    /// </summary>
     public class ChatRoomRepository : IChatRoomRepository
     {
         private readonly ConnectionFactory _connectionFactory;
@@ -15,42 +17,35 @@ namespace ChatServer.Repositories
             _connectionFactory = connectionFactory;
         }
 
-        // 모든 채팅방 목록을 조회하는 함수
+        /// <summary>
+        /// 모든 채팅방 목록을 조회합니다.
+        /// </summary>
         public async Task<IEnumerable<ChatRoom>> GetAllRoomsAsync()
         {
             using var connection = _connectionFactory.CreateConnection();
-            const string sql = "SELECT * FROM ChatRooms ORDER BY CreatedAt DESC";
-            
-            return await connection.QueryAsync<ChatRoom>(sql);
+            return await connection.QueryAsync<ChatRoom>("SELECT * FROM ChatRooms");
         }
 
-        // 이름으로 채팅방을 찾는 함수
+        /// <summary>
+        /// 방 이름으로 채팅방을 조회합니다.
+        /// </summary>
         public async Task<ChatRoom?> GetByNameAsync(string name)
         {
             using var connection = _connectionFactory.CreateConnection();
-            const string sql = "SELECT * FROM ChatRooms WHERE Name = @Name";
-            
-            return await connection.QuerySingleOrDefaultAsync<ChatRoom>(sql, new { Name = name });
+            return await connection.QuerySingleOrDefaultAsync<ChatRoom>(
+                "SELECT * FROM ChatRooms WHERE Name = @Name", new { name });
         }
 
-        public async Task<ChatRoom?> GetByRoomIdAsync(int roomId)
-        {
-            using var connection = _connectionFactory.CreateConnection();
-            const string sql = "SELECT * FROM ChatRooms WHERE RoomId = @RoomId";
-            
-            return await connection.QuerySingleOrDefaultAsync<ChatRoom>(sql, new { RoomId = roomId });
-        }
-
-        // 새로운 채팅방을 생성하는 함수
+        /// <summary>
+        /// 새로운 채팅방을 데이터베이스에 추가합니다.
+        /// </summary>
+        /// <returns>생성된 방의 ID</returns>
         public async Task<int> CreateRoomAsync(ChatRoom room)
         {
             using var connection = _connectionFactory.CreateConnection();
-            const string sql = @"
-                INSERT INTO ChatRooms (Name) 
-                VALUES (@Name);
-                SELECT last_insert_rowid();";
-            
-            return await connection.ExecuteScalarAsync<int>(sql, room);
+            return await connection.ExecuteScalarAsync<int>(
+                "INSERT INTO ChatRooms (Name) VALUES (@Name); SELECT last_insert_rowid();",
+                room);
         }
     }
 }

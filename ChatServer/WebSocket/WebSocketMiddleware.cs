@@ -1,6 +1,9 @@
 using System.Net.WebSockets;
 using System.Text;
+using System.Buffers;
 using ChatServer.Utilities;
+using ChatServer.Models.Options;
+using Microsoft.Extensions.Options;
 using Serilog;
 
 namespace ChatServer.WebSocket
@@ -8,19 +11,19 @@ namespace ChatServer.WebSocket
     // WebSocket 연결 요청을 가로채서 처리하는 미들웨어 클래스입니다.
     public class WebSocketMiddleware
     {
-        // RequestDelegate, HttpContext: Microsoft.AspNetCore.Http 네임스페이스
         private readonly RequestDelegate _next; 
+        private readonly ChatServer.Models.Options.WebSocketOptions _options;
 
-        public WebSocketMiddleware(RequestDelegate next)
+        public WebSocketMiddleware(RequestDelegate next, IOptions<ChatServer.Models.Options.WebSocketOptions> options)
         {
             _next = next;
+            _options = options.Value;
         }
 
         public async Task InvokeAsync(HttpContext context)
         {
             if (context.Request.Path == "/ws")
             {
-                // WebSockets: Microsoft.AspNetCore.Http 네임스페이스
                 if (context.WebSockets.IsWebSocketRequest)
                 {
                     using var webSocket = await context.WebSockets.AcceptWebSocketAsync();
@@ -31,7 +34,6 @@ namespace ChatServer.WebSocket
                 }
                 else
                 {
-                    // StatusCodes: Microsoft.AspNetCore.Http 네임스페이스
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 }
             }
@@ -43,18 +45,17 @@ namespace ChatServer.WebSocket
 
         private async Task HandleConnection(System.Net.WebSockets.WebSocket webSocket, ChatHandler chatHandler)
         {
-            var buffer = new byte[1024 * 4]; 
+            var bufferSize = _options.BufferSizeKB * 1024;
+            // ArrayPool을 사용하여 메모리 할당 최적화
+            var buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
             
             try 
             {
-                // ArraySegment: System 네임스페이스
-                // CancellationToken: System.Threading 네임스페이스
                 var receiveResult = await webSocket.ReceiveAsync(
                     new ArraySegment<byte>(buffer), CancellationToken.None);
 
                 while (!receiveResult.CloseStatus.HasValue)
                 {
-                    // Encoding: System.Text 네임스페이스
                     var message = Encoding.UTF8.GetString(buffer, 0, receiveResult.Count);
                     Log.Information($"Received: {message}");
 
@@ -69,13 +70,14 @@ namespace ChatServer.WebSocket
                     receiveResult.CloseStatusDescription,
                     CancellationToken.None);
             }
-            catch (WebSocketException ex) // WebSocketException: System.Net.WebSockets 네임스페이스
+            catch (WebSocketException ex)
             {
                 Log.Warning($"WebSocket error: {ex.Message}");
             }
             finally
             {
-                // 연결이 종료되면 ChatHandler에게 알림 (방 퇴장 처리 등)
+                // 사용한 버퍼 반환
+                ArrayPool<byte>.Shared.Return(buffer);
                 await chatHandler.OnDisconnected(webSocket);
                 Log.Information("WebSocket Disconnected");
             }

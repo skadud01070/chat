@@ -1,4 +1,4 @@
-﻿using ChatServer.Utilities;
+﻿
 using ChatServer.WebSocket;
 using ChatServer.Database;
 using ChatServer.Repositories;
@@ -8,17 +8,14 @@ using ChatServer.Services.Interfaces;
 using Serilog;
 using Microsoft.Extensions.Configuration;
 
-// 1. 로깅 설정 초기화
-AppLogger.Configure();
 
 // 2. 빌더 생성
 var builder = WebApplication.CreateBuilder(args);
 
 // Serilog를 호스트의 로거로 사용하도록 설정
-builder.Host.UseSerilog();
+builder.Host.UseSerilog((context, services, configuration) => configuration
+    .ReadFrom.Configuration(context.Configuration)); // appsettings.json의 "Serilog" 섹션을 읽음
 
-// 설정 파일(appsettings.json) 로드
-builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
 
 // Options Pattern 적용
 builder.Services.Configure<ChatServer.Models.Options.WebSocketOptions>(
@@ -75,7 +72,7 @@ try
 {
     // 8. 서버 실행
     Log.Information("Starting Chat Server...");
-    await app.RunAsync("http://localhost:5000");
+    await app.RunAsync();
 }
 catch (Exception ex)
 {

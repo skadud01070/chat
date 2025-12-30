@@ -19,6 +19,7 @@ export interface Message {
     SentAt?: string;
 }
 
+//export const = 가볍고, 제어 가능하며, 프로토콜에 안전
 export const MessageType = {
     LOGIN: 'LOGIN',
     LOGIN_SUCCESS: 'LOGIN_SUCCESS',
